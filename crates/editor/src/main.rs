@@ -1,8 +1,8 @@
 //! ```text
 //! editor play   [--project DIR]            open the editor in a window
-//! editor render [--project DIR] [--out FILE.png] [--tab Scene|Code|Blocks|Timing|Prefabs]
-//!               [--select SID] [--click EXPR]...   draw a screenshot (CPU render)
-//! editor smoke  [--frames N] [--tab NAME] [--out FILE.png]   open a hidden window, draw, check
+//! editor render [--project DIR] [--out FILE.png] [--tab Scene|Code|Blocks|Timing|Prefabs|Game]
+//!               [--select SID] [--click EXPR]... [--size WxH]   draw a screenshot (CPU render)
+//! editor smoke  [--frames N] [--tab NAME] [--out FILE.png] [--size WxH]   open a hidden window, draw, check
 //! ```
 //! `--project DIR` opens every `.py` file in DIR and its `scene.sage`
 //! (without it, a small sample game). Ctrl+S saves; Ctrl+Q quits.
@@ -17,7 +17,7 @@ use sage_app::{UiHosted, run_ui_windowed};
 use sage_editor::Project;
 use sage_platform::WindowOptions;
 
-const TABS: [&str; 5] = ["Scene", "Code", "Blocks", "Timing", "Prefabs"];
+const TABS: [&str; 6] = ["Scene", "Code", "Blocks", "Timing", "Prefabs", "Game"];
 
 /// The window's size in pixels: the screen at scale 2.
 const PIXELS: [u32; 2] = [SCREEN[0] as u32 * 2, SCREEN[1] as u32 * 2];
@@ -46,6 +46,7 @@ fn run() -> Result<(), String> {
             "--select",
             "--click",
             "--frames",
+            "--size",
         ],
         &[],
     )?;
@@ -56,6 +57,16 @@ fn run() -> Result<(), String> {
     };
     let mut ed = Editor::new(project, dir)?;
     let out = a.value("--out").unwrap_or("editor.png");
+    // The window size in pixels: the editor fills it, as it fills a resized
+    // or fullscreen window.
+    let pixels = match a.value("--size") {
+        Some(s) => {
+            let (w, h) = s.split_once('x').ok_or("--size is WxH, like 1920x1080")?;
+            let n = |v: &str| v.parse::<u32>().map_err(|_| format!("bad --size '{s}'"));
+            [n(w)?, n(h)?]
+        }
+        None => PIXELS,
+    };
     match a.cmd.as_str() {
         "play" => {
             let options = WindowOptions::new("Editor", (PIXELS[0], PIXELS[1]));
@@ -76,7 +87,7 @@ fn run() -> Result<(), String> {
             if let Some(tab) = a.value("--tab") {
                 open_tab(&ed, tab)?;
             }
-            let mut options = WindowOptions::new("Editor (smoke)", (PIXELS[0], PIXELS[1]));
+            let mut options = WindowOptions::new("Editor (smoke)", (pixels[0], pixels[1]));
             options.hidden = true;
             options.max_frames = Some(a.get("--frames", 5)?);
             let started = Instant::now();
@@ -102,6 +113,7 @@ fn run() -> Result<(), String> {
             }
         }
         "render" => {
+            ed.fill([pixels[0] as f32, pixels[1] as f32]);
             if let Some(sid) = a.value("--select") {
                 let sid: u64 = sid.parse().map_err(|_| format!("bad --select '{sid}'"))?;
                 ed.project(|p| p.doc.select(Some(sid)));
@@ -114,7 +126,7 @@ fn run() -> Result<(), String> {
                 ed.click(expr);
             }
             ed.idle(8);
-            cli::write_file(out, ed.render(PIXELS).to_png_bytes()?)?;
+            cli::write_file(out, ed.render(pixels).to_png_bytes()?)?;
             println!("wrote {out}");
         }
         other => return Err(format!("unknown command {other}")),

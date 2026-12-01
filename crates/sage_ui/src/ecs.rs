@@ -646,6 +646,11 @@ pub struct ImageSizes {
     /// What each embedded simulation last drew, by the id a `Viewport`
     /// component names (`set_viewport_frame`). Host data, not saved.
     pub viewports: BTreeMap<u32, sage_core::host::Frame>,
+    /// Pictures for viewports, by the same id (`set_viewport_scene`).
+    pub scenes: BTreeMap<u32, sage_core::host::UiFrame>,
+    /// SVG documents already parsed, by the string id of their markup (an
+    /// interned string never changes).
+    pub svgs: std::cell::RefCell<BTreeMap<u64, Result<crate::svg::Svg, String>>>,
 }
 
 /// Tells the UI the pixel size of an image asset.
@@ -665,6 +670,18 @@ pub fn set_viewport_frame(ecs: &Ecs, source: u32, frame: sage_core::host::Frame)
         .borrow_mut()
         .viewports
         .insert(source, frame);
+}
+
+/// Gives the `Viewport` components with this `source` a picture to draw
+/// instead of a frame of boxes: draw commands in the picture's own units
+/// (y down), fitted into the viewport like a frame. The pointer is reported
+/// in those units, y down. Make `scene.size` the viewport's size (its `Rect`)
+/// to draw it one to one.
+pub fn set_viewport_scene(ecs: &Ecs, source: u32, scene: sage_core::host::UiFrame) {
+    ecs.ext::<ImageSizes>()
+        .borrow_mut()
+        .scenes
+        .insert(source, scene);
 }
 
 const STATE_HOVERED: u32 = 1;
@@ -807,7 +824,13 @@ fn build(
             label_for: a.label_for,
         });
         if let Some(v) = svg {
-            match crate::svg::parse(strings.get(v.markup).unwrap_or("")) {
+            let parsed = sizes
+                .svgs
+                .borrow_mut()
+                .entry(v.markup)
+                .or_insert_with(|| crate::svg::parse(strings.get(v.markup).unwrap_or("")))
+                .clone();
+            match parsed {
                 Ok(doc) => {
                     // With no size of its own, the node is as big as the
                     // document's view box.
@@ -837,6 +860,7 @@ fn build(
         });
         n.viewport = viewport.map(|v| ViewportNode {
             frame: sizes.viewports.get(&v.source).cloned(),
+            scene: sizes.scenes.get(&v.source).cloned(),
             ..ViewportNode::default()
         });
         n.draggable = draggable.map(|d| (d.payload, d.kind));
@@ -1186,12 +1210,19 @@ fn step(world: &WorldRef, strings: &RefCell<StringTable>, sizes: &RefCell<ImageS
         if let Some(old) = src.viewport {
             let new = match &n.viewport {
                 Some(v) => {
-                    let world = v.frame.as_ref().map_or([0.0; 2], |f| f.world_size);
+                    let (world, flip) = match (&v.scene, &v.frame) {
+                        (Some(s), _) => (s.size, false),
+                        (None, f) => (f.as_ref().map_or([0.0; 2], |f| f.world_size), true),
+                    };
                     let (scale, origin) = crate::draw::viewport_fit(n.rect, world);
+                    let y = |p: f32| {
+                        let down = (p + n.rect.y - origin[1]) / scale;
+                        if flip { world[1] - down } else { down }
+                    };
                     match v.pointer {
                         Some(p) if scale > 0.0 => UiViewport {
                             x: (p[0] + n.rect.x - origin[0]) / scale,
-                            y: world[1] - (p[1] + n.rect.y - origin[1]) / scale,
+                            y: y(p[1]),
                             over: 1,
                             down: v.buttons,
                             ..old

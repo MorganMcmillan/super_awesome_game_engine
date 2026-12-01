@@ -427,6 +427,60 @@ impl Document {
         Ok(sid)
     }
 
+    /// Places a new entity called `name` with the components (or tags)
+    /// `parts`, each by path with field values as text (the rest start at
+    /// zero), as one undo step labeled `Place <name>`: what a palette tile
+    /// drops into the scene. Selects it.
+    pub fn place(
+        &mut self,
+        name: &str,
+        parts: &[(String, Vec<(String, String)>)],
+    ) -> Result<u64, String> {
+        let sid = self.next_sid();
+        self.edit(&format!("Place {name}"), None, |scene, schemas| {
+            let mut e = SceneEntity {
+                sid,
+                name: Some(name.to_string()),
+                components: vec![],
+                tags: vec![],
+                pairs: vec![],
+            };
+            for (path, values) in parts {
+                let schema = schemas
+                    .get(path)
+                    .ok_or_else(|| format!("{path} is not a known component"))?;
+                if schema.fields.is_empty() {
+                    e.tags.push(path.clone());
+                    continue;
+                }
+                let mut c = SceneComponent {
+                    path: path.clone(),
+                    fields: schema
+                        .fields
+                        .iter()
+                        .map(|(n, k)| (n.clone(), Value::zero(*k)))
+                        .collect(),
+                };
+                for (field, text) in values {
+                    let slot = c
+                        .fields
+                        .iter_mut()
+                        .find(|(n, _)| n == field)
+                        .ok_or_else(|| format!("{path} has no field {field}"))?;
+                    slot.1 = parse_value(slot.1.kind(), text)?;
+                }
+                e.components.push(c);
+            }
+            e.components.sort_by(|a, b| a.path.cmp(&b.path));
+            e.tags.sort();
+            scene.entities.push(e);
+            scene.entities.sort_by_key(|e| e.sid);
+            Ok(())
+        })?;
+        self.select(Some(sid));
+        Ok(sid)
+    }
+
     fn next_sid(&self) -> u64 {
         self.scene.entities.iter().map(|e| e.sid).max().unwrap_or(0) + 1
     }

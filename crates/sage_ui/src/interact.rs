@@ -1194,16 +1194,20 @@ pub fn update(tree: &mut Tree, st: &mut UiState, input: &UiInput) -> Vec<UiEvent
         }
     }
     if let Some(p) = input.pointer {
-        let held = input.down || input.secondary || input.middle;
-        let grabbed = find(tree, st.active).filter(|&i| held && tree.nodes[i].viewport.is_some());
-        let over =
-            grabbed.or_else(|| find(tree, st.hot).filter(|&i| tree.nodes[i].viewport.is_some()));
-        if let Some(i) = over {
+        let view = |id: u64| find(tree, id).filter(|&i| tree.nodes[i].viewport.is_some());
+        // A view keeps the pointer while the primary press it took is held.
+        let grabbed = view(st.active).filter(|_| input.down);
+        if let Some(i) = grabbed.or_else(|| view(st.hot)) {
+            let id = tree.nodes[i].id;
             let n = &mut tree.nodes[i];
             if let Some(v) = &mut n.viewport {
                 v.pointer = Some([p[0] - n.rect.x, p[1] - n.rect.y]);
-                v.buttons =
-                    input.down as u32 | (input.secondary as u32) << 1 | (input.middle as u32) << 2;
+                // Buttons held since a press somewhere else (a drag carried
+                // over the view) are not the view's. The secondary button
+                // (orbiting a camera) needs no press origin.
+                v.buttons = (input.down && grabbed.is_some()) as u32
+                    | (input.secondary as u32) << 1
+                    | ((input.middle && st.middle_active == id) as u32) << 2;
             }
         }
     }

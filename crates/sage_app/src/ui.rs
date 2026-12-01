@@ -31,7 +31,10 @@ pub struct UiHost {
     /// The kit's scripts, then the application's, in load order.
     scripts: Vec<Script>,
     pub world: World,
-    size: [f32; 2],
+    /// The size now, and the size it was made with (a window that fills
+    /// itself keeps that size's whole-number scale).
+    size: std::cell::Cell<[f32; 2]>,
+    base: [f32; 2],
     /// Text a copy put on the clipboard, until the window publishes it.
     outbox: RefCell<Option<String>>,
     /// The recording being made, and the tick it is at.
@@ -55,7 +58,8 @@ impl UiHost {
             ecs,
             scripts,
             world,
-            size,
+            size: std::cell::Cell::new(size),
+            base: size,
             outbox: Default::default(),
             recorder: Default::default(),
         })
@@ -93,7 +97,30 @@ impl UiHost {
 
     /// The UI's size in UI units.
     pub fn size(&self) -> [f32; 2] {
-        self.size
+        self.size.get()
+    }
+
+    /// Lays the UI out at a new size in UI units (the `Screen` singleton).
+    pub fn resize(&self, size: [f32; 2]) {
+        if size != self.size.get() {
+            self.size.set(size);
+            self.world.set(UiScreen {
+                w: size[0],
+                h: size[1],
+            });
+        }
+    }
+
+    /// Fills `pixels` at the whole-number scale the original size fits in
+    /// (at least 1): a bigger window gets more UI units, not bigger ones.
+    /// Returns the scale.
+    pub fn fill(&self, pixels: [f32; 2]) -> f32 {
+        let scale = (pixels[0] / self.base[0])
+            .min(pixels[1] / self.base[1])
+            .floor()
+            .max(1.0);
+        self.resize([(pixels[0] / scale).floor(), (pixels[1] / scale).floor()]);
+        scale
     }
 
     // ---- Python: the application's names -------------------------------------------
@@ -342,6 +369,12 @@ pub trait UiHosted {
         vec![]
     }
 
+    /// Whether the UI grows with its window ([`UiHost::fill`]) instead of
+    /// keeping its size and being letterboxed.
+    fn fills_window(&self) -> bool {
+        false
+    }
+
     /// The color behind the UI where it does not cover the window.
     fn clear_color(&self) -> [u8; 4] {
         [0, 0, 0, 255]
@@ -517,6 +550,12 @@ struct Windowed<'a, A: UiHosted>(&'a mut A);
 impl<A: UiHosted> UiApp for Windowed<'_, A> {
     fn size(&self) -> [f32; 2] {
         self.0.ui().size()
+    }
+
+    fn fit(&mut self, pixels: [f32; 2]) {
+        if self.0.fills_window() {
+            self.0.ui().fill(pixels);
+        }
     }
 
     fn tick(&mut self, input: &UiTickInput) {

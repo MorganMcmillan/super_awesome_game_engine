@@ -170,6 +170,95 @@ impl EditorHost {
         });
     }
 
+    /// Whether the scene view is 3D (perspective) rather than 2D (face on).
+    fn three_d(&self) -> bool {
+        self.read(|s| s.scene_view.camera.three_d)
+    }
+
+    fn set_three_d(&self, on: bool) {
+        self.write(|s| s.set_three_d(on));
+    }
+
+    /// The scene view's tool: "move", "scale" or "rotate".
+    fn tool(&self) -> &'static str {
+        self.read(|s| s.scene_view.tool.name())
+    }
+
+    fn set_tool(&self, tool: &str) -> PyResult<()> {
+        let t = crate::viewport::Tool::parse(tool)
+            .ok_or_else(|| PyValueError::new_err(format!("no tool {tool:?}")))?;
+        self.write(|s| s.scene_view.tool = t);
+        Ok(())
+    }
+
+    /// Centers the scene view on everything in the scene.
+    fn frame_all(&self) {
+        self.write(|s| s.frame_all());
+    }
+
+    /// Where a world point is in the scene view (view units, y down from its
+    /// top-left), or `None` when it is behind the camera.
+    #[pyo3(signature = (x, y, z=0.0))]
+    fn view_point(&self, x: f32, y: f32, z: f32) -> Option<[f32; 2]> {
+        self.read(|s| {
+            let v = &s.scene_view;
+            v.camera.project(v.size, [x, y, z]).map(|p| p.0)
+        })
+    }
+
+    /// The point on the xy plane at the middle of the scene view: where a
+    /// palette tile that was clicked (not dragged) places its entity.
+    fn view_target(&self) -> [f32; 2] {
+        self.read(|s| {
+            let v = &s.scene_view;
+            let mid = [v.size[0] / 2.0, v.size[1] / 2.0];
+            v.under(s.shown(), mid)
+                .1
+                .unwrap_or([v.camera.target[0], v.camera.target[1]])
+        })
+    }
+
+    /// What is under the pointer's last place over the scene view: the
+    /// entity there (or `None`), and the point on the xy plane under it (or
+    /// `None`; the pointer was not over the view). For drops onto the view.
+    fn under_pointer(&self) -> (Option<u64>, Option<[f32; 2]>) {
+        self.read(|s| {
+            let v = &s.scene_view;
+            match v.hover {
+                Some(at) => v.under(s.shown(), at),
+                None => (None, None),
+            }
+        })
+    }
+
+    /// Places a new entity (one undo step) and selects it: `parts` are
+    /// `(component path, [(field, value text)])`.
+    fn place(&self, name: &str, parts: Vec<(String, Vec<(String, String)>)>) -> PyResult<u64> {
+        self.write(|s| s.project.doc.place(name, &parts))
+            .map_err(PyValueError::new_err)
+    }
+
+    /// Adds a message to the agent conversation. `author` is "you", an
+    /// agent's name, or "editor" for what the editor says.
+    fn agent_post(&self, author: &str, text: &str) {
+        self.write(|s| s.agent.push((author.to_string(), text.to_string())));
+    }
+
+    /// The agent conversation from message `since` on: `(author, text)`.
+    #[pyo3(signature = (since=0))]
+    fn agent_messages(&self, since: usize) -> Vec<(String, String)> {
+        self.read(|s| s.agent.iter().skip(since).cloned().collect())
+    }
+
+    fn agent_clear(&self) {
+        self.write(|s| s.agent.clear());
+    }
+
+    /// The project's name.
+    fn project_name(&self) -> String {
+        self.read(|s| s.project.name.clone())
+    }
+
     /// `(path, short name)` of what the selected entity could still be given.
     fn addable(&self) -> Vec<(String, String)> {
         self.read(|s| {

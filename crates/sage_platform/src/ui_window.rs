@@ -100,6 +100,9 @@ pub struct FileRequest {
 pub trait UiApp {
     /// The UI's size in UI units. The window shows it at a whole-number scale.
     fn size(&self) -> [f32; 2];
+    /// The window is `pixels` big: an application that fills its window
+    /// changes its size here. Called before every frame.
+    fn fit(&mut self, _pixels: [f32; 2]) {}
     /// Advances the application by one fixed tick.
     fn tick(&mut self, input: &UiTickInput);
     /// What to draw now. Reads only.
@@ -508,13 +511,9 @@ pub fn run_ui_windowed<A: UiApp>(app: &mut A, options: &WindowOptions) -> Result
     for (id, image) in app.images() {
         gpu.register_ui_image(id, &image)?;
     }
-    {
-        let (pw, ph) = window.size_in_pixels();
-        let (scale, _) = ui_view([pw as f32, ph as f32], app.size());
-        if let Some(font) = app.font(scale.round().max(1.0) as u32) {
-            gpu.set_font(font)?;
-        }
-    }
+    // The face is rasterized at the scale it is shown, so it is made again
+    // when a resize changes the scale.
+    let mut font_scale = 0.0;
     video.text_input().start(&window);
     let clipboard = video.clipboard();
     let mut events = sdl.event_pump().map_err(|e| e.to_string())?;
@@ -538,6 +537,16 @@ pub fn run_ui_windowed<A: UiApp>(app: &mut A, options: &WindowOptions) -> Result
 
     'run: loop {
         for event in events.poll_iter() {
+            // F11 toggles fullscreen, as in most desktop applications.
+            if let Event::KeyDown {
+                keycode: Some(Keycode::F11),
+                repeat: false,
+                ..
+            } = event
+            {
+                let on = window.fullscreen_state() == sdl3::video::FullscreenType::Off;
+                let _ = window.set_fullscreen(on);
+            }
             if input_events.handle(&event) {
                 break 'run;
             }
@@ -552,6 +561,14 @@ pub fn run_ui_windowed<A: UiApp>(app: &mut A, options: &WindowOptions) -> Result
         let (pw, ph) = window.size_in_pixels();
         let (ww, wh) = window.size();
         let viewport = [pw as f32, ph as f32];
+        app.fit(viewport);
+        let scale = ui_view(viewport, app.size()).0;
+        if scale != font_scale {
+            font_scale = scale;
+            if let Some(font) = app.font(scale.round().max(1.0) as u32) {
+                gpu.set_font(font)?;
+            }
+        }
         while accumulator >= tick_len {
             let (scale, origin) = ui_view(viewport, app.size());
             // Window coordinates to pixels (they differ on a scaled display),

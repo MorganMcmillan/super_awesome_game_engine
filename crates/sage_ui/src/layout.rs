@@ -410,6 +410,10 @@ pub struct ShapeNode {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ViewportNode {
     pub frame: Option<sage_core::host::Frame>,
+    /// A picture drawn by the host instead of a frame of boxes (a 3D view
+    /// projected to triangles): fitted into the node, y down, and the pointer
+    /// is reported in its units.
+    pub scene: Option<sage_core::host::UiFrame>,
     /// Output: the pointer relative to the node's top-left, when it is over
     /// the view or dragging from it.
     pub pointer: Option<[f32; 2]>,
@@ -1791,8 +1795,11 @@ fn layout_pass(tree: &mut Tree, viewport: [f32; 2]) {
         }
         hints = next;
     }
-    for n in &mut tree.nodes {
-        n.lines = if n.wrap {
+    // A hidden node is not drawn: wrapping it at its stale (often zero)
+    // width would break it character by character for nothing.
+    let live = tree.live();
+    for (n, live) in tree.nodes.iter_mut().zip(live) {
+        n.lines = if n.wrap && live {
             let width = n.rect.w - n.padding[0] - n.padding[2];
             node_wrap_text(n, width)
         } else {

@@ -171,6 +171,9 @@ fn kind_rgba(kind: sage_core::host::DrawKind) -> [u8; 4] {
 fn viewport(out: &mut Vec<UiDraw>, n: &Node, v: &ViewportNode, fade: f32) {
     let r = n.rect;
     let clip = n.clip;
+    if let Some(scene) = &v.scene {
+        return picture(out, r.intersect(&clip.unwrap_or(r)), r, scene, fade);
+    }
     let Some(frame) = &v.frame else {
         return;
     };
@@ -205,6 +208,114 @@ fn viewport(out: &mut Vec<UiDraw>, n: &Node, v: &ViewportNode, fade: f32) {
             color: faded([235, 235, 240, 255], fade),
             clip: clip4(Some(clip.map_or(text, |c| c.intersect(&text)))),
         });
+    }
+}
+
+/// A host's picture fitted into `r` and cut to `clip`: every point is
+/// scaled and moved, and shapes without a clip of their own are cut into
+/// triangles.
+fn picture(
+    out: &mut Vec<UiDraw>,
+    clip: Rect,
+    r: Rect,
+    scene: &sage_core::host::UiFrame,
+    fade: f32,
+) {
+    let (k, o) = viewport_fit(r, scene.size);
+    let at = |p: [f32; 2]| [o[0] + p[0] * k, o[1] + p[1] * k];
+    let sz = |s: [f32; 2]| [s[0] * k, s[1] * k];
+    let edges = [clip.x, clip.y, clip.x + clip.w, clip.y + clip.h];
+    let cut = |c: &Option<[f32; 4]>| {
+        Some(c.map_or(edges, |c| {
+            let (a, b) = (at([c[0], c[1]]), at([c[2], c[3]]));
+            [
+                a[0].max(edges[0]),
+                a[1].max(edges[1]),
+                b[0].min(edges[2]),
+                b[1].min(edges[3]),
+            ]
+        }))
+    };
+    // Points already in UI units, cut to the clip and fanned into triangles.
+    let poly = |pts: &[[f32; 2]], color: [u8; 4], out: &mut Vec<UiDraw>| {
+        let p = clip_polygon(pts, edges);
+        let color = faded(color, fade);
+        for i in 1..p.len().saturating_sub(1) {
+            out.push(UiDraw::Triangle {
+                pts: [p[0], p[i], p[i + 1]],
+                colors: [color; 3],
+            });
+        }
+    };
+    let inside =
+        |p: &[f32; 2]| p[0] >= edges[0] && p[1] >= edges[1] && p[0] <= edges[2] && p[1] <= edges[3];
+    for d in &scene.draws {
+        match d.clone() {
+            // Blended corners are kept when the triangle is whole; a cut one
+            // is drawn in its first corner's color.
+            UiDraw::Triangle { pts, colors } => {
+                let pts = pts.map(at);
+                if pts.iter().all(inside) {
+                    out.push(UiDraw::Triangle {
+                        pts,
+                        colors: colors.map(|c| faded(c, fade)),
+                    });
+                } else {
+                    poly(&pts, colors[0], out)
+                }
+            }
+            UiDraw::Quad { pts, color } => poly(&pts.map(at), color, out),
+            UiDraw::Rect { pos, size, color } => {
+                let c = [
+                    pos,
+                    [pos[0] + size[0], pos[1]],
+                    [pos[0] + size[0], pos[1] + size[1]],
+                    [pos[0], pos[1] + size[1]],
+                ];
+                poly(&c.map(at), color, out)
+            }
+            UiDraw::Gradient {
+                pos,
+                size,
+                colors,
+                clip,
+            } => out.push(UiDraw::Gradient {
+                pos: at(pos),
+                size: sz(size),
+                colors: colors.map(|c| faded(c, fade)),
+                clip: cut(&clip),
+            }),
+            UiDraw::Round {
+                pos,
+                size,
+                radius,
+                color,
+                clip,
+            } => out.push(UiDraw::Round {
+                pos: at(pos),
+                size: sz(size),
+                radius: radius * k,
+                color: faded(color, fade),
+                clip: cut(&clip),
+            }),
+            UiDraw::Text {
+                pos,
+                text,
+                scale,
+                color,
+                clip,
+                style,
+            } => out.push(UiDraw::Text {
+                pos: at(pos),
+                text,
+                scale,
+                color: faded(color, fade),
+                clip: cut(&clip),
+                style,
+            }),
+            // Images, slices and shadows are not used by pictures yet.
+            _ => {}
+        }
     }
 }
 

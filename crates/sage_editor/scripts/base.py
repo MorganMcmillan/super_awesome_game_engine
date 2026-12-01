@@ -37,6 +37,9 @@ from sage.ui import (
     Dropped,
     Display,
     Dnd,
+    Flow,
+    Scroll,
+    TextStyle,
     DropZone,
     Label,
     Paint,
@@ -93,6 +96,7 @@ fixed_submit, fixed_text, fixed_toggle = {}, {}, {}
 dnd = {}  # what each draggable / drop target in the block view means, by entity sid
 move_grips = {}  # stack grips: sid -> [function name, card entity, x0, y0]
 view_dirty = [True]
+handles = {}  # entities by role, for tests and scripts: ("field", path, name), ("palette", label)...
 status_note = [""]
 every_tick = []  # functions a part wants called after each UI tick (see main.py)
 
@@ -148,6 +152,7 @@ def button(parent, text, handler, prefab=None, fixed=False, **style):
 def say(text):
     status_note[0] = text
     view_dirty[0] = True
+    output_line(text)
 
 
 def guarded(fn):

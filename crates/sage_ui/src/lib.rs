@@ -27,7 +27,7 @@ pub const CODENAME_UI: &str = "sage_ui";
 pub use draw::draw;
 pub use ecs::{
     ImageSizes, access_outline, access_tree, access_update, answer_file_dialog, frame,
-    perform_access_action, register_image, set_viewport_frame, setup,
+    perform_access_action, register_image, set_viewport_frame, set_viewport_scene, setup,
 };
 pub use interact::{EventKind, UiEvent, UiInput, UiState, update};
 pub use layout::{

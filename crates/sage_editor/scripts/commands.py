@@ -44,7 +44,7 @@ def command_button(parent, id, text=None, prefab=None, **style):
     """A permanent button that runs a command. Its tooltip says what it does
     and its key."""
     c = cmds.get(id)
-    b = button(parent, text or c.title, lambda: run_command(id, "click"), prefab, fixed=True, **style)
+    b = button(parent, c.title if text is None else text, lambda: run_command(id, "click"), prefab, fixed=True, **style)
     ui.tooltip(b, c.title + (" (%s)" % c.shortcut if c.shortcut else ""))
     return b
 
@@ -115,8 +115,15 @@ _add("add_entity", "Add Entity", lambda: editor.spawn("entity", editor.selection
 _add("copy_entity", "Duplicate Entity", lambda: editor.duplicate(editor.selection()), "Ctrl+D", "Entities: Copy", ("copy", "clone", "another"), need_selection)
 _add("delete_entity", "Delete Entity", lambda: editor.despawn(editor.selection()), None, "Entities: Delete", ("remove", "erase", "kill", "destroy", "despawn"), need_selection)
 _add("snap", "Snap to Whole Units", toggle_snap, None, "Scene", ("grid", "align", "pixel", "snapping"))
+_add("view_2d", "2D View", lambda: set_dimension(False), "Alt+2", "Scene: 2D", ("flat", "orthographic", "two d", "side"))
+_add("view_3d", "3D View", lambda: set_dimension(True), "Alt+3", "Scene: 3D", ("perspective", "three d", "orbit", "depth"))
+_add("tool_move", "Move Tool", lambda: set_tool("move"), "Alt+W", "Scene: Move", ("translate", "position", "drag"))
+_add("tool_rotate", "Rotate Tool", lambda: set_tool("rotate"), "Alt+E", "Scene: Rotate", ("turn", "spin", "angle", "orient"))
+_add("tool_scale", "Scale Tool", lambda: set_tool("scale"), "Alt+R", "Scene: Scale", ("resize", "size", "grow", "shrink"))
+_add("reset_layout", "Reset Layout", lambda: reset_layout(), None, "View", ("default layout", "restore", "panels", "docks"))
+_add("frame_all", "Frame All", lambda: editor.frame_all(), "Alt+F", "Scene: Frame All", ("focus", "zoom to fit", "home", "center", "show all"))
 # Places
-for _i, _name in enumerate(("Scene", "Code", "Blocks", "Timing", "Prefabs")):
+for _i, _name in enumerate(("Scene", "Code", "Blocks", "Timing", "Prefabs", "Game")):
     _add("tab_%d" % _i, "Show " + _name, (lambda i: lambda: show_tab(i))(_i), "Ctrl+%d" % (_i + 1), "Tabs", ("open", "go to", "view", "switch") + {"Timing": ("phases", "order", "when"), "Code": ("python", "text", "script"), "Blocks": ("rules", "systems", "stacks")}.get(_name, ()))
 _add("panes", "Next Pane", lambda: next_pane(1), "F6", "Bottom row", ("focus", "outliner", "inspector"))
 _add("panes_back", "Previous Pane", lambda: next_pane(-1), "Shift+F6", "Bottom row", ("focus",))
@@ -129,5 +136,19 @@ _add("block_down", "Move Block Down", lambda: key_move(1), "Alt+Down", "Blocks: 
 _add("delete_block", "Delete Block", lambda: key_delete(), "Delete", "Blocks: right-click a block", ("remove", "erase", "kill"))
 _add("note", "Add or Remove a Note", lambda: key_note(), "Alt+N", "Blocks: right-click a block", ("comment", "sticky", "annotate", "explain"))
 _add("else", "Add Else Branch", lambda: key_else(), "Alt+L", "Blocks: right-click an if block", ("otherwise", "elif"))
+# Agents (agent.py)
+_add("agent_panel", "Talk to an Agent", lambda: open_agent(), "Ctrl+Shift+A", "Right dock: Agent", ("ai", "assistant", "chat", "ask", "llm", "claude", "copilot"))
+_add("agent_clear", "Clear the Agent Conversation", lambda: clear_agent(), None, "Agent", ("reset chat", "forget"))
 # The editor itself
+_add("find_command", "Find a Command", lambda: open_agent("/"), "Ctrl+K", "Agent: type /", ("palette", "search", "run", "action", "do"))
 _add("training", "Shortcut Training On or Off", toggle_training, None, "", ("learn keys", "hotkeys", "keyboard", "practice"))
+_add("help_keys", "List Keyboard Shortcuts", lambda: list_commands(True), None, "Help", ("hotkeys", "keys", "bindings", "cheat sheet"))
+_add("help_commands", "List Every Command", lambda: list_commands(False), None, "Help", ("api", "actions", "everything"))
+
+
+def list_commands(keys_only):
+    """Writes the commands (or only those with a key) to the output dock."""
+    for c in cmds:
+        if c.shortcut or not keys_only:
+            output_line("%-28s %-12s %s" % (c.title, c.shortcut or "", c.id))
+    say("Listed %s in Output" % ("the keyboard shortcuts" if keys_only else "every command"))

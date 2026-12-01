@@ -20,9 +20,7 @@ fn field(ed: &Editor, comp: &str, f: &str) -> String {
 }
 
 fn select(ed: &Editor, sid: u64) {
-    ed.click(&format!(
-        "[c for c in outliner.children if text_of(c).strip().lower().endswith('#{sid}')][0]"
-    ));
+    ed.click(&format!("handles[('row', {sid})]"));
     ed.idle(2);
 }
 
@@ -139,15 +137,12 @@ fn play_runs_the_game_and_stop_puts_the_scene_back() {
 #[test]
 fn dragging_in_the_scene_moves_the_entity_as_one_undo_step() {
     let ed = editor();
-    let [x, y, w, h] = ed.rect("scene_view");
-    let size: [f32; 2] = ed.eval("[160.0, 90.0]");
-    // The viewport letterboxes a 160x90 world; find where the hero is.
-    let scale = (w / size[0]).min(h / size[1]);
-    let (ox, oy) = (
-        x + (w - size[0] * scale) / 2.0,
-        y + (h - size[1] * scale) / 2.0,
-    );
-    let at = |wx: f32, wy: f32| [ox + wx * scale, oy + (size[1] - wy) * scale];
+    let [x, y, _, _] = ed.rect("scene_view");
+    // Where the camera shows a world point, in the window.
+    let at = |wx: f32, wy: f32| {
+        let p: [f32; 2] = ed.eval(&format!("editor.view_point({wx}, {wy})"));
+        [x + p[0], y + p[1]]
+    };
     ed.drag(at(20.0, 30.0), at(70.0, 60.0));
     ed.idle(2);
     assert_eq!(ed.eval::<Option<u64>>("editor.selection()"), Some(1));
@@ -598,7 +593,7 @@ fn blocks_glow_while_the_game_runs_and_pause_holds_it() {
     let t = ed.project(|p| p.tick);
     ed.idle(20);
     assert_eq!(ed.project(|p| p.tick), t, "paused: no ticks");
-    assert!(texts(&ed).contains("RESUME"));
+    assert!(texts(&ed).contains("PAUSED"));
     ed.click("b_step");
     ed.idle(2);
     assert_eq!(
@@ -1541,4 +1536,203 @@ fn the_sample_keeps_its_entities_in_a_scene_file_not_in_the_script() {
             "{name} comes from scene.sage: {live}"
         );
     }
+}
+
+// ---- the engine-editor frame: 2D/3D, the palette, agents, the window --------------------
+
+#[test]
+fn the_2d_and_3d_buttons_switch_the_scene_view() {
+    let ed = editor();
+    assert!(
+        !ed.eval::<bool>("editor.three_d()"),
+        "a 2D scene opens in 2D"
+    );
+    ed.click("seg_3d");
+    ed.idle(2);
+    assert!(ed.eval::<bool>("editor.three_d()"));
+    assert!(texts(&ed).contains("PERSPECTIVE") || ed.eval::<bool>("seg_3d.get(Toggle).on == 1"));
+    ed.click("seg_2d");
+    ed.idle(2);
+    assert!(!ed.eval::<bool>("editor.three_d()"));
+    assert!(ed.eval::<bool>("seg_2d.get(Toggle).on == 1 and seg_3d.get(Toggle).on == 0"));
+}
+
+#[test]
+fn a_prefab_tile_places_an_entity_as_one_undo_step() {
+    let ed = editor();
+    let n = ed.eval::<usize>("len(editor.outliner())");
+    ed.click("handles[('tile', 'Block')]");
+    ed.idle(3);
+    assert_eq!(ed.eval::<usize>("len(editor.outliner())"), n + 1);
+    assert_eq!(field(&ed, "Size", "hx"), "8.0", "the starter's size");
+    assert!(
+        ed.eval::<bool>("editor.inspect()[1] == 'Block'"),
+        "it is selected"
+    );
+    ed.click("b_undo");
+    ed.idle(3);
+    assert_eq!(ed.eval::<usize>("len(editor.outliner())"), n);
+}
+
+#[test]
+fn a_component_tile_gives_the_selection_that_component_or_is_dropped_on_an_entity() {
+    let ed = editor();
+    ed.click("handles[('shelf', 'components')]");
+    ed.idle(3);
+    // Clicked: the selected entity gets it.
+    select(&ed, 3);
+    ed.click("handles[('tile', 'Velocity')]");
+    ed.idle(3);
+    assert!(texts(&ed).contains("VELOCITY"));
+    assert!(ed.project(|p| p.doc.scene.write()).contains("entity 3 \"tree\"\n  c game.Position x=60.0 y=15.0\n  c game.Size hx=3.0 hy=9.0\n  c game.Velocity"));
+    // Dragged onto the rock in the view: the rock gets it.
+    let [x, y, _, _] = ed.rect("scene_view");
+    let p: [f32; 2] = ed.eval("editor.view_point(90.0, 40.0)");
+    ed.drag(
+        ed.center("handles[('tile', 'Player')]"),
+        [x + p[0], y + p[1]],
+    );
+    ed.idle(3);
+    let scene = ed.project(|p| p.doc.scene.write());
+    let rock = &scene[scene.find("entity 2").unwrap()..scene.find("entity 3").unwrap()];
+    assert!(rock.contains("tag game.Player"), "{rock}");
+}
+
+#[test]
+fn the_agent_dock_keeps_the_conversation_and_runs_slash_commands() {
+    let ed = editor();
+    ed.click("right_buttons[1]");
+    ed.idle(2);
+    assert!(texts(&ed).contains("NO AGENT CONNECTED"));
+    // A slash runs a command now (the same command a button or key runs).
+    ed.click("composer");
+    ed.type_text("/3d");
+    ed.press(NAV_ACCEPT);
+    ed.idle(3);
+    assert!(ed.eval::<bool>("editor.three_d()"));
+    // Anything else waits in the conversation for an agent to read.
+    ed.click("composer");
+    ed.type_text("make the rock bounce");
+    ed.press(NAV_ACCEPT);
+    ed.idle(3);
+    let said: Vec<(String, String)> = ed.eval("editor.agent_messages()");
+    assert_eq!(said[0], ("you".into(), "/3d".into()));
+    assert!(said[1].1.starts_with("Ran 3D View"), "{said:?}");
+    assert_eq!(said[2], ("you".into(), "make the rock bounce".into()));
+    assert!(said[3].1.contains("No agent is connected"));
+    assert!(texts(&ed).contains("MAKE THE ROCK BOUNCE"));
+    // A quick start does the same in one click.
+    ed.click("handles[('agent_chip', '/play')]");
+    ed.idle(3);
+    assert!(ed.eval::<bool>("editor.playing()"));
+}
+
+#[test]
+fn the_editor_fills_a_bigger_window() {
+    let ed = editor();
+    let small = ed.rect("scene_view");
+    // A 1920x1080 window (fullscreen on a common display) keeps scale 2.
+    assert_eq!(ed.fill([1920.0, 1080.0]), 2.0);
+    ed.idle(2);
+    assert_eq!(ed.size(), [960.0, 540.0]);
+    let app = ed.rect("app");
+    assert_eq!(
+        [app[2], app[3]],
+        [960.0, 540.0],
+        "the frame fills the screen"
+    );
+    let big = ed.rect("scene_view");
+    assert!(
+        big[2] > small[2] + 200.0 && big[3] > small[3] + 100.0,
+        "{small:?} {big:?}"
+    );
+    let status = ed.rect("status_bar");
+    assert_eq!(
+        status[1] + status[3],
+        540.0,
+        "the status bar is at the bottom"
+    );
+}
+
+#[test]
+fn agents_go_through_commands_and_the_permissions() {
+    let ed = editor();
+    select(&ed, 3);
+    let n = ed.eval::<usize>("len(editor.outliner())");
+    // Asking first is on: the change waits for a person.
+    assert_eq!(
+        ed.eval::<String>("agent_command('Helper', 'copy_entity')"),
+        "asked"
+    );
+    ed.idle(2);
+    assert_eq!(ed.eval::<usize>("len(editor.outliner())"), n);
+    ed.click("right_buttons[1]");
+    ed.idle(2);
+    assert!(texts(&ed).contains("HELPER WANTS TO RUN DUPLICATE ENTITY"));
+    ed.click("approve_button");
+    ed.idle(3);
+    assert_eq!(ed.eval::<usize>("len(editor.outliner())"), n + 1);
+    // Scripts are off by default: refused, and said so.
+    assert_eq!(
+        ed.eval::<String>("agent_command('Helper', 'new_system')"),
+        "refused"
+    );
+    // Views and play need no permission.
+    assert_eq!(
+        ed.eval::<String>("agent_command('Helper', 'view_3d')"),
+        "ran"
+    );
+    assert!(ed.eval::<bool>("editor.three_d()"));
+    assert_eq!(
+        ed.eval::<String>("agent_command('Helper', 'explode')"),
+        "unknown"
+    );
+    ed.idle(2);
+    assert!(texts(&ed).contains("MAY NOT EDIT SCRIPTS"));
+}
+
+#[test]
+fn dragging_a_dock_divider_resizes_the_dock_and_remembers_it() {
+    let ed = editor();
+    let before = ed.rect("left")[2];
+    let [x, y, w, h] = ed.rect("handles[('divider', 'dock_left')]");
+    ed.drag(
+        [x + w / 2.0, y + h / 2.0],
+        [x + w / 2.0 + 40.0, y + h / 2.0],
+    );
+    ed.idle(2);
+    let after = ed.rect("left")[2];
+    assert!((after - before - 40.0).abs() < 2.0, "{before} -> {after}");
+    assert_eq!(
+        ed.eval::<String>("editor.setting('dock_left', '')"),
+        format!("{}", after as i32)
+    );
+}
+
+#[test]
+fn the_scale_tool_game_tab_and_reset_layout() {
+    let ed = editor();
+    // The scale tool: dragging the rock's edge outward resizes it.
+    ed.click("seg_scale");
+    ed.idle(2);
+    assert_eq!(ed.eval::<String>("editor.tool()"), "scale");
+    let [x, y, _, _] = ed.rect("scene_view");
+    let at = |wx: f32, wy: f32| {
+        let p: [f32; 2] = ed.eval(&format!("editor.view_point({wx}, {wy})"));
+        [x + p[0], y + p[1]]
+    };
+    ed.drag(at(97.0, 40.0), at(102.0, 40.0));
+    ed.idle(2);
+    assert_eq!(field(&ed, "Size", "hx"), "13.0");
+    assert_eq!(field(&ed, "Position", "x"), "90.0", "scaling does not move");
+    // The Game tab shows the game through its own camera.
+    tab(&ed, 5);
+    let r = ed.rect("game_view");
+    assert!(r[2] > 100.0 && r[3] > 100.0);
+    // Reset Layout puts moved docks back.
+    ed.run("left.set(Box(1, 200.0, 2, 1.0))");
+    ed.run("run_command('reset_layout')");
+    ed.idle(3);
+    assert_eq!(ed.rect("left")[2], 134.0);
+    assert_eq!(ed.eval::<usize>("ui.selected_tab(tabs_root)"), 0);
 }

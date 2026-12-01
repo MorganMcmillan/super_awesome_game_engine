@@ -48,8 +48,6 @@ FLIP, MATCH_WIDTH, DISMISS, AUTOFOCUS = 1, 2, 4, 8
 CHECK, CHECKED, SEPARATOR, SUBMENU, DISABLED = 1, 2, 4, 8, 16
 
 _COLUMN, _ROW, _START, _CENTER, _STRETCH, _BETWEEN = 0, 1, 0, 1, 3, 3
-_screen = world.get(Screen)
-_SCREEN_W, _SCREEN_H = _screen.w, _screen.h  # numbers, not the view
 
 
 def _axis(width=None, height=None):
@@ -87,7 +85,7 @@ ui.Tip = _prefab(
 ui.Backdrop = _prefab(
     "UiBackdrop",
     ui.Panel,
-    _axis(_SCREEN_W, _SCREEN_H),
+    _axis(ui.fill(), ui.fill()),  # a root that fills is the screen's size, even after a resize
     Flow(_COLUMN, _CENTER, _CENTER, 0.0, 0.0, 0.0, 0.0, 0.0),
     Paint(0x000000B8, 0, 0.0, 0x6AA9FFFF),
     Widget(5, 1, 0, 0),

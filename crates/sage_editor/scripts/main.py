@@ -46,6 +46,7 @@ def rebuild_changed(changed):
         build_status()
         build_outliner()
         build_inspector()
+        build_palette()
     tab = ui.selected_tab(tabs_root)
     builder = TAB_BUILDERS.get(tab)
     if builder is not None and (changed or built.get(tab) != stamp[0]):
@@ -60,6 +61,7 @@ def rebuild_all():
     build_status()
     build_outliner()
     build_inspector()
+    build_palette()
     for tab, builder in TAB_BUILDERS.items():
         builder()
         built[tab] = stamp[0]
@@ -171,9 +173,10 @@ def new_system_now():
     make()
 
 
-# The block keys, as real buttons so each can be seen, tabbed to and pressed.
-# Each runs a command; its chord is the command's (see commands.py).
-keys = ui.add(T.Row, app, gap=2)
+# The block keys, as real buttons so each can be seen, tabbed to and pressed,
+# at the top of the Blocks tab. Each runs a command; its chord is the
+# command's (see commands.py).
+keys = ui.add(T.Row, blocks_panel, gap=2, order=-1, wrap_flow=2)
 for _label, _id in (
     ("Blocks", "find_block"),
     ("Values", "find_value"),
@@ -187,7 +190,7 @@ for _label, _id in (
 ):
     _chord = cmds.get(_id).shortcut
     _text = "%s %s" % (_label, "Del" if _chord == "Delete" else _chord)
-    handles[("key", _chord)] = command_button(keys, _id, _text, T.Item, width=6 * len(_text) + 8)
+    handles[("key", _chord)] = command_button(keys, _id, _text, T.Tool, padding=(3, 0, 3, 0))
 bind_shortcuts()
 
 

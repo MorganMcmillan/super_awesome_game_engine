@@ -1,6 +1,6 @@
-# The editor's theme: the playground's palette and style prefabs (dark warm
-# backgrounds, orange primary). Every widget is an instance of one of these
-# prefabs, so editing a prefab restyles the editor.
+# The editor's theme: neutral dark grays like the big engine editors (Unity,
+# Godot, Blender), with the engine's orange as the accent. Every widget is an
+# instance of one of these prefabs, so editing a prefab restyles the editor.
 # playground is an instance of one of these prefabs, and none of them
 # overrides a style, so `theme.apply(color)` restyles the whole UI by editing
 # the prefabs: style groups (Box, Flow, Paint, TextStyle) are inherited from
@@ -21,17 +21,21 @@ ui = world.ui
 COLUMN, ROW = ui.COLUMN, ui.ROW
 START, CENTER, END, STRETCH, BETWEEN = ui.START, ui.CENTER, ui.END, ui.STRETCH, ui.SPACE_BETWEEN
 BLOCK = 5
-_screen = world.get(Screen)  # set by the host before scripts load
-SCREEN_W, SCREEN_H = _screen.w, _screen.h  # numbers, not the view
 
 # ---- palette (0xRRGGBBAA) ---------------------------------------------------
-BG0 = 0x0F0D0BFF  # the app: the darkest
-BG1 = 0x1B1714FF  # cards and the title bar
-BG2 = 0x2A241EFF  # controls
-EDGE = 0x3B3229FF  # borders
-TEXT = 0xF3EBE2FF
-MUTED = 0x9A8D7EFF
+BG0 = 0x1B1C1FFF  # the app behind the docks: the darkest
+BG1 = 0x2A2C30FF  # docks and bars
+BG2 = 0x3A3D42FF  # controls
+HEAD = 0x232528FF  # dock title strips and tab bars
+EDGE = 0x141518FF  # borders: darker than what they surround
+LINE = 0x45484EFF  # the outline of a control
+TEXT = 0xDDDEE0FF
+MUTED = 0x8C9097FF
 INK = 0x1A1109FF  # text on a bright fill
+# The palette over the scene (Super Mario Maker's look: a sunny bar of
+# chunky white tiles with dark outlines).
+SUN, SUN_LOW, SUN_DEEP = 0xFFD54AFF, 0xF5A81CFF, 0xD98A0CFF
+BROWN, TILE = 0x4A2F08FF, 0xFFFBF0FF
 DANGER = 0xD8453CFF
 SHADE = 0x000000B8  # behind a dialog
 ORANGE, TEAL, VIOLET = 0xF28C28FF, 0x2EC4B6FF, 0xA574FFFF
@@ -72,6 +76,22 @@ class Theme:
         self.Column = make("Column", ui.Panel, size(fill, fill), flow(COLUMN, STRETCH, START, gap=6))
         self.Card = make("Card", ui.Panel, size(fill, None), flow(COLUMN, STRETCH, START, 4, (6, 5, 6, 6)))
         self.Row = make("Row", ui.Panel, size(fill, None), flow(ROW, CENTER, START, 4))
+        # Docks: a panel with a title strip, like every engine editor.
+        self.Dock = make("Dock", ui.Panel, size(None, fill), flow(COLUMN, STRETCH, START, 0))
+        self.DockHead = make("DockHead", ui.Panel, size(fill, 13), flow(ROW, CENTER, START, 3, (5, 0, 3, 0)))
+        self.DockBody = make("DockBody", ui.Panel, size(fill, fill), flow(COLUMN, STRETCH, START, 3, (4, 3, 4, 4)))
+        self.Toolbar = make("Toolbar", ui.Panel, size(fill, 17), flow(ROW, CENTER, START, 2, (4, 0, 4, 0)))
+        self.Status = make("StatusBar", ui.Panel, size(fill, 11), flow(ROW, CENTER, START, 8, (6, 0, 6, 0)))
+        self.Spacer = make("Spacer", ui.Panel, size(fill, 1))
+        # The palette: a sunny rounded bar, chunky tiles, pill-shaped shelves.
+        self.Palette = make("Palette", ui.Panel, size(fill, 40), flow(ROW, CENTER, START, 4, (5, 3, 5, 3)))
+        self.Shelf = make("Shelf", ui.Choice, size(48, 15))
+        self.Tile = make("Tile", ui.Button, size(36, 33), flow(COLUMN, CENTER, CENTER, 1, (1, 2, 1, 1)))
+        self.TileText = make("TileText", ui.Text, size(None, None))
+        self.Tool = make("Tool", ui.Button, size(None, 13))
+        self.Pill = make("Pill", ui.Button, size(None, 11), flow(ROW, CENTER, CENTER, 0, (4, 0, 4, 0)))
+        self.Seg = make("Seg", ui.Choice, size(None, 13))
+        self.Bubble = make("Bubble", ui.Text, size(fill, None))
         self.Chip = make("Chip", ui.Text, size(fill, 11), flow(COLUMN, START, START, 0, (3, 2, 3, 2)))
         self.Badge = make("Badge", ui.Text, size(None, None), flow(COLUMN, START, START, 0, (3, 1, 3, 1)))
         # The kit's popup prefabs are edited in place by `apply`: the kit
@@ -113,10 +133,41 @@ class Theme:
         clear = 0x00000000
         paint(self.Surface, BG0)
         paint(self.Bar, BG1, EDGE, 1)
+        paint(self.Dock, BG1, EDGE, 1)
+        paint(self.DockHead, HEAD)
+        paint(self.DockBody, clear)
+        paint(self.Toolbar, BG1)
+        paint(self.Status, HEAD)
+        paint(self.Spacer, clear)
+        paint(self.Palette, SUN, BROWN, 1.5)
+        self.Palette.set(Decor(radius=7.0, shadow_blur=4.0, shadow_dy=2.0, shadow_color=0x00000070, grad_to=SUN_LOW, grad_dir=1))
+        paint(self.Shelf, SUN_DEEP, BROWN, 1.5)
+        self.Shelf.set(Decor(radius=7.0))
+        text(self.Shelf, BROWN)
+        self.Shelf.set(States(checked_fill=TILE, checked_text=BROWN, hover_fill=SUN_LOW, checked_border=BROWN))
+        paint(self.Tile, TILE, BROWN, 1.5, ring=BROWN)
+        self.Tile.set(Decor(radius=6.0, shadow_blur=1.0, shadow_dy=2.0, shadow_color=0x7A4A0838))
+        self.Tile.set(States(hover_fill=0xFFF1C4FF, pressed_fill=0xFFE08AFF, hover_border=0x2A1A02FF))
+        text(self.TileText, BROWN)
+        paint(self.Tool, clear, ring=accent)
+        text(self.Tool, TEXT)
+        self.Tool.set(Decor(radius=3.0))
+        self.Tool.set(States(hover_fill=BG2, pressed_fill=EDGE, disabled_text=MUTED))
+        paint(self.Pill, BG2, LINE, 1)
+        text(self.Pill, TEXT)
+        self.Pill.set(Decor(radius=5.5))
+        self.Pill.set(States(hover_border=accent, pressed_fill=EDGE))
+        paint(self.Seg, BG2, LINE, 1)
+        text(self.Seg, MUTED)
+        self.Seg.set(States(checked_fill=accent, checked_text=INK, hover_text=TEXT))
+        paint(self.Bubble, BG2, 0, 0)
+        text(self.Bubble, TEXT, wrap=1)
+        self.Bubble.set(Decor(radius=4.0))
         for plain in (self.Cols, self.Column, self.Row):
             paint(plain, clear)
-        paint(self.Card, BG1, EDGE, 1)
-        paint(self.Chip, BG2, EDGE, 1)
+        paint(self.Card, 0x303237FF, EDGE, 1)
+        self.Card.set(Decor(radius=3.0))
+        paint(self.Chip, BG2, LINE, 1)
         paint(self.Badge, accent, ring=TEXT)
         # Kit prefabs: popups, menus, drop-downs, dialogs.
         ui.Popup.set(Paint(BG1, accent, 1.0, accent))
@@ -151,9 +202,12 @@ class Theme:
         ui.SortRow.set(TextStyle(TEXT, 1.0, 0))
         ui.ResizeGrip.set(Paint(accent, 0, 0.0, accent))
         ui.DropBar.set(Paint(accent, 0, 0.0, accent))
-        ui.TabButton.set(Paint(BG2, EDGE, 1.0, accent))
+        # Document and dock tabs: the open one is the dock's color with an
+        # accent line on top (drawn by its border), the rest sit in the strip.
+        ui.TabButton.set(Paint(HEAD, 0, 0.0, accent))
         ui.TabButton.set(TextStyle(MUTED, 1.0, 0))
-        ui.TabButton.set(States(checked_fill=accent, checked_text=INK, hover_text=TEXT))
+        ui.TabButton.set(States(checked_fill=BG1, checked_text=TEXT, checked_border=accent, hover_text=TEXT))
+        ui.TabButton.set(Decor(radius=2.0))
         ui.TabClose.set(Paint(BG2, EDGE, 1.0, accent))
         ui.TabClose.set(TextStyle(MUTED, 1.0, 0))
         ui.TabClose.set(States(hover_fill=DANGER, hover_text=TEXT))
@@ -179,7 +233,9 @@ class Theme:
         ui.TableCell.set(TextStyle(TEXT, 1.0, 0))
         ui.TableCell.set(States(hover_fill=BG2, checked_fill=accent, checked_text=INK))
         paint(self.Primary, accent, ring=TEXT)
-        paint(self.Secondary, BG2, EDGE, 1)
+        paint(self.Secondary, BG2, LINE, 1)
+        for b in (self.Primary, self.Secondary, self.Ghost, self.Danger):
+            b.set(Decor(radius=3.0))
         paint(self.Ghost, clear, accent, 1)
         paint(self.Danger, DANGER, ring=TEXT)
         paint(self.Swatch, BG2, ring=TEXT)
@@ -187,7 +243,8 @@ class Theme:
         paint(self.Switch, BG2, EDGE, 1)
         paint(self.Track, BG2)
         paint(self.Gauge, BG2)
-        paint(self.Field, BG0, EDGE, 1)
+        paint(self.Field, 0x1F2023FF, EDGE, 1)
+        self.Field.set(Decor(radius=2.0))
         paint(self.Rich, 0, 0, 0)
 
         text(self.Title, TEXT, 2)
@@ -207,9 +264,10 @@ class Theme:
         text(self.Danger, TEXT)
         text(self.Swatch, INK)
         text(self.Item, TEXT)
-        paint(self.Tab, BG2, EDGE, 1)
-        text(self.Tab, MUTED)
-        self.Tab.set(States(checked_fill=accent, checked_text=INK, hover_text=TEXT))
+        # Tabs and list rows: flat until hovered; the chosen one is lit.
+        paint(self.Tab, clear)
+        text(self.Tab, TEXT)
+        self.Tab.set(States(checked_fill=accent, checked_text=INK, hover_fill=BG2))
         text(self.Field, TEXT)
 
 

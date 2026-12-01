@@ -8,8 +8,8 @@
 
 use crate::document::OutlinerRow;
 use crate::project::{Mode, Project};
-use crate::viewport::{ScenePointer, SceneView, scene_frame};
-use sage_core::host::Frame;
+use crate::viewport::{ScenePointer, SceneView, boxes, game_area, picture};
+use sage_core::host::UiFrame;
 use sage_scene::Scene;
 use std::path::{Path, PathBuf};
 
@@ -70,19 +70,28 @@ pub struct Session {
     shown: u64,
     /// Where the project is saved (the working directory when it has none).
     dir: Option<PathBuf>,
+    /// The conversation with AI agents: `(author, text)` in order. People
+    /// and agents write to it; an agent connection (MCP, later) reads what
+    /// it has not seen. Editor state, never saved with the project.
+    pub agent: Vec<(String, String)>,
 }
 
 impl Session {
     pub fn new(project: Project, dir: Option<PathBuf>) -> Session {
+        // The view opens in the scene's own mode (and is framed once its
+        // size is known, in `tick`).
+        let mut scene_view = SceneView::default();
+        scene_view.camera.three_d = project.doc.scene.mode == sage_scene::Mode::ThreeD;
         Session {
             project,
             paused: false,
             log: String::new(),
-            scene_view: SceneView::default(),
+            scene_view,
             live: None,
             requests: vec![],
             shown: 1,
             dir,
+            agent: vec![],
         }
     }
 
@@ -166,6 +175,10 @@ impl Session {
         {
             self.touch();
         }
+        if !self.scene_view.framed && pointer.is_some_and(|p| p.size[0] > 0.0) {
+            self.scene_view.framed = true;
+            self.frame_all();
+        }
     }
 
     /// The scene on screen: the running world while playing, else what is
@@ -183,8 +196,32 @@ impl Session {
     }
 
     /// What the scene viewport shows now.
-    pub fn frame(&self) -> Frame {
-        scene_frame(self.shown(), self.project.doc.selection, self.project.tick)
+    pub fn frame(&self) -> UiFrame {
+        let v = &self.scene_view;
+        picture(
+            self.shown(),
+            self.project.doc.selection,
+            &v.camera,
+            v.size,
+            self.project.mode == Mode::Play,
+            v.tool,
+        )
+    }
+
+    /// Switches the scene view between 2D (orthographic, face on) and 3D
+    /// (perspective, orbiting). The scene is the same 3D world either way.
+    pub fn set_three_d(&mut self, on: bool) {
+        self.scene_view.camera.three_d = on;
+        self.touch();
+    }
+
+    /// Centers the scene view on everything in the scene.
+    pub fn frame_all(&mut self) {
+        let scene = self.shown();
+        let (b, a) = (boxes(scene), game_area(scene));
+        let size = self.scene_view.size;
+        self.scene_view.camera.frame(size, &b, a);
+        self.touch();
     }
 
     /// Entities the running game made that the authored scene does not have,

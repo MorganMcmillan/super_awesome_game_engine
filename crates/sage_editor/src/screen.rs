@@ -18,6 +18,8 @@ pub const PARTS: &[(&str, &str)] = &[
     ("commands", include_str!("../scripts/commands.py")),
     ("frame", include_str!("../scripts/frame.py")),
     ("views", include_str!("../scripts/views.py")),
+    ("palette", include_str!("../scripts/palette.py")),
+    ("agent", include_str!("../scripts/agent.py")),
     ("blocks_view", include_str!("../scripts/blocks_view.py")),
     ("blocks_canvas", include_str!("../scripts/blocks_canvas.py")),
     ("blocks_edit", include_str!("../scripts/blocks_edit.py")),
@@ -28,14 +30,18 @@ pub const PARTS: &[(&str, &str)] = &[
 /// The function the host calls after every UI tick.
 pub const REFRESH: &str = "refresh_views";
 
-/// The UI's size in UI units: 1280x800 pixels at scale 2.
+/// The UI's size in UI units: 1280x800 pixels at scale 2. A bigger window
+/// (fullscreen) keeps that scale and gives the UI more units.
 pub const SIZE: [f32; 2] = [640.0, 400.0];
 
-/// The color behind the screen (the theme's darkest).
-pub const CLEAR: [u8; 4] = [15, 13, 11, 255];
+/// The color behind the screen (the theme's darkest, `BG0`).
+pub const CLEAR: [u8; 4] = [0x1B, 0x1C, 0x1F, 255];
 
 /// The id the scene viewport takes its frame from (`ui.viewport(.., 1)`).
 pub const SCENE_VIEW: u32 = 1;
+
+/// The id the Game tab's view takes its picture from.
+pub const GAME_VIEW: u32 = 2;
 
 /// The editor's text face, Liberation Sans (SIL OFL 1.1; see
 /// `docs/dependencies.md`): the bytes of the `.ttf`, for the application to

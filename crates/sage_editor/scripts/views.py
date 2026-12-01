@@ -8,10 +8,12 @@ ACCENT, DANGER, PAPER = 0xF28C28FF, 0xD8453CFF, 0xF3EBE2FF
 # The three modes, each with its own words and its own outline (a filled
 # badge, an outlined one, a plain one), so the mode never rests on color.
 MODES = {
-    "edit": ("Editing", Paint(0x2A241EFF, 0x6A6258FF, 1.0, PAPER), "Click to select. Drag to move."),
+    "edit": ("Editing", Paint(0x3A3D42FF, 0x5A5E66FF, 1.0, PAPER), "Click to select. Drag to move."),
     "play": ("Playing", Paint(ACCENT, ACCENT, 1.0, 0x1A1109FF), "The game is running: this is the live world. Stop to edit."),
-    "hold": ("Paused", Paint(0x2A241EFF, ACCENT, 2.0, PAPER), "The game is held at this tick. Step advances it; Stop to edit."),
+    "hold": ("Paused", Paint(0x3A3D42FF, ACCENT, 2.0, PAPER), "The game is held at this tick. Step advances it; Stop to edit."),
 }
+# Entity colors in the hierarchy match the scene view's (viewport.rs).
+BODY_COLORS = [0x8A9BB5FF, 0xB59A7AFF, 0x7FB09AFF, 0xA98FBCFF, 0xC0A75FFF, 0x7AA7C0FF]
 
 
 def mode():
@@ -23,25 +25,45 @@ def mode():
 def build_status():
     word, paint, hint = MODES[mode()]
     mode_badge.set(paint)
+    mode_badge.set(TextStyle(0x1A1109FF if mode() == "play" else 0xDDDEE0FF, 1.0, 0))
     set_text(mode_badge, word)
-    set_text(scene_hint, hint)
-    bits = ["Tick %d" % editor.tick()] if editor.playing() else []
-    bits.append("Unsaved" if editor.dirty() else "Saved")
+    fitted(scene_hint, hint, 60)
+    set_text(status_tick, "Tick %d" % editor.tick() if editor.playing() else "")
+    set_text(status_saved, "Unsaved changes" if editor.dirty() else "Saved")
+    set_text(status_agent, agent_status())
     err = editor.error()
     note = status_note[0] or editor.log()
     if err:
         note = "Error: " + err.split("\n")[-1]
-    fitted(status, "  ".join(bits) + ("  " + note if note else ""), 90)
-    set_text(b_play, "Stop" if editor.playing() else "Play")
-    set_text(b_pause, "Resume" if editor.paused() else "Pause")
+        output_line("Error: " + err)
+    elif note and not status_note[0]:
+        output_line(note)
+    fitted(status, note or "Ready", 110)
+    set_icon(play_icon, "stop" if editor.playing() else "play", "#1a1109")
+    set_icon(pause_icon, "play" if editor.paused() else "pause")
+    ui.tooltip(b_play, "Stop (F5)" if editor.playing() else "Play (F5)")
+    ui.tooltip(b_pause, "Resume (F7)" if editor.paused() else "Pause (F7)")
+    show_dimension()
+
+
+def entity_row(parent, sid, depth, label, selected, runtime=False):
+    """A hierarchy row: the entity's color, then its name; lit when selected."""
+    row = ui.add(T.Tab, parent, text="", width=fill(), height=11, direction=ROW, align=CENTER, gap=3, padding=(3 + 7 * depth, 0, 2, 0))
+    chip = ui.add(ui.Panel, row, width=5, height=5, fill=BODY_COLORS[sid % len(BODY_COLORS)], radius=1.0)
+    name = ui.add(T.Muted if runtime else T.Body, row, text="")
+    fitted(name, label + (" (runtime)" if runtime else ""), 22 - 2 * depth)
+    row.set(Toggle(1 if selected else 0))
+    return row
 
 
 def build_outliner():
     clear(outliner)
+    for key in [k for k in handles if k[0] == "row"]:
+        del handles[key]
     sel = editor.selection()
     for sid, depth, label in editor.outliner():
-        row = fitted(ui.add(T.Tab, outliner, text=""), ("  " * depth) + label, 22)
-        row.set(Toggle(1 if sid == sel else 0))
+        row = entity_row(outliner, sid, depth, label, sid == sel)
+        handles[("row", sid)] = row
         on_toggle[row.sid] = (lambda s: lambda on: (editor.select(s), view_dirty.__setitem__(0, True)))(sid)
     # What the running game made: listed, marked, and not authored.
     spawned = editor.runtime_only()
@@ -49,10 +71,22 @@ def build_outliner():
     if spawned:
         ui.add(T.Muted, outliner, text="Made by the game (gone on Stop):", wrap=True, width=fill())
         for sid, depth, label in spawned:
-            fitted(ui.add(T.Muted, outliner, text=""), ("  " * depth) + label + " (runtime)", 26)
+            entity_row(outliner, sid, depth, label, False, runtime=True)
+    build_files()
 
 
-handles = {}  # entities by role, for tests and scripts: ("field", path, name), ("palette", label)...
+def build_files():
+    """The FileSystem dock: the project's scripts and its scene. A script
+    opens in Code; the scene opens the Scene tab."""
+    clear(files)
+    ui.add(T.Muted, files, text="res://")
+    for n in editor.sources():
+        b = button(files, "  %s.py" % n, (lambda n: lambda: (code_state.update(name=n, synced=None), show_tab(1)))(n), T.Tab, height=11)
+        ui.tooltip(b, "Open %s.py in Code" % n)
+    b = button(files, "  scene.sage", lambda: show_tab(0), T.Tab, height=11)
+    ui.tooltip(b, "The authored scene: open it in Scene")
+
+
 # The inspector while the game runs: each field's value and "authored" texts,
 # refreshed in place by `live_tick`.
 live_view = {"rows": {}, "gone": False, "spawned": ()}
@@ -109,14 +143,16 @@ def build_inspector():
         build_live_inspector(info)
         return
     sid, name, components, tags = info
-    ui.add(T.Muted, inspector, text="Entity #%d" % sid)
-    field = ui.text_input(inspector, name, placeholder="Name", prefab=T.Field, width=fill())
+    head = ui.add(T.Row, inspector, gap=3)
+    ui.add(ui.Panel, head, width=7, height=7, fill=BODY_COLORS[sid % len(BODY_COLORS)], radius=1.5)
+    field = ui.text_input(head, name, placeholder="Name", prefab=T.Field, width=fill())
+    ui.add(T.Muted, head, text="#%d" % sid)
     on_submit[field.sid] = guarded(lambda: editor.rename(sid, text_of(field)))
     for path, cname, fields in components:
         card = ui.add(T.Card, inspector)
         head = ui.add(T.Row, card, justify=ui.SPACE_BETWEEN)
         ui.add(T.Heading, head, text=cname)
-        remove = button(head, "X", guarded((lambda p: lambda: editor.remove_component(sid, p))(path)), T.Danger, width=12)
+        remove = button(head, "x", guarded((lambda p: lambda: editor.remove_component(sid, p))(path)), T.Tool, width=11)
         ui.tooltip(remove, "Remove %s from this entity" % cname)
         for fname, kind, text in fields:
             row = ui.add(T.Row, card, gap=3)
@@ -140,11 +176,11 @@ def build_inspector():
     for tag in tags:
         row = ui.add(T.Row, inspector, justify=ui.SPACE_BETWEEN)
         ui.add(T.Chip, row, text=short_name(tag), width=fill())
-        remove = button(row, "X", guarded((lambda p: lambda: editor.remove_component(sid, p))(tag)), T.Danger, width=12)
+        remove = button(row, "x", guarded((lambda p: lambda: editor.remove_component(sid, p))(tag)), T.Tool, width=11)
         ui.tooltip(remove, "Remove %s from this entity" % short_name(tag))
     options = editor.addable()
     if options:
-        sel = ui.select(inspector, ["Add Component"] + [n for _, n in options], width=fill())
+        sel = ui.select(inspector, ["Add Component..."] + [n for _, n in options], width=fill())
         on_select[sel.sid] = guarded(lambda i: editor.add_component(sid, options[i - 1][0]) if i > 0 else None)
 
 

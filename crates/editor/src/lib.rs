@@ -17,7 +17,7 @@ use sage_app::{UiHost, UiHosted};
 use sage_assets::BitmapFont;
 use sage_editor::bridge::{self, EditorHost, Shared};
 use sage_editor::{Prepare, Project, ScenePointer, Session, screen};
-use sage_ui::ecs::UiViewport;
+use sage_ui::ecs::{UiPointer, UiRect, UiViewport};
 
 pub use sage_editor::screen::{CLEAR, SIZE as SCREEN};
 
@@ -62,21 +62,38 @@ impl UiHosted for Editor {
     /// viewport), then the views that changed are rebuilt.
     fn after_ui(&self) {
         let mut pointer = None;
-        self.world.new_query::<&UiViewport>().each(|v| {
-            if v.source == screen::SCENE_VIEW {
-                pointer = Some(ScenePointer {
-                    at: [v.x, v.y],
-                    over: v.over != 0,
-                    down: v.down & 1 != 0,
-                });
-            }
-        });
-        let frame = {
+        let mut game_size = None;
+        let wheel = self.world.get::<&UiPointer>(|p| p.wheel);
+        self.world
+            .new_query::<(&UiViewport, &UiRect)>()
+            .each(|(v, r)| {
+                if v.source == screen::GAME_VIEW {
+                    game_size = Some([r.w, r.h]);
+                }
+                if v.source == screen::SCENE_VIEW {
+                    pointer = Some(ScenePointer {
+                        at: [v.x, v.y],
+                        size: [r.w, r.h],
+                        over: v.over != 0,
+                        down: v.down & 1 != 0,
+                        secondary: v.down & 2 != 0,
+                        middle: v.down & 4 != 0,
+                        wheel,
+                    });
+                }
+            });
+        let (frame, game) = {
             let mut session = self.session.borrow_mut();
             session.tick(pointer);
-            session.frame()
+            let game = game_size
+                .filter(|s| s[0] > 0.0 && s[1] > 0.0)
+                .map(|s| sage_editor::viewport::game_picture(session.shown(), s));
+            (session.frame(), game)
         };
-        sage_ui::set_viewport_frame(&self.ecs, screen::SCENE_VIEW, frame);
+        sage_ui::set_viewport_scene(&self.ecs, screen::SCENE_VIEW, frame);
+        if let Some(game) = game {
+            sage_ui::set_viewport_scene(&self.ecs, screen::GAME_VIEW, game);
+        }
         self.call(screen::REFRESH);
     }
 
@@ -92,6 +109,12 @@ impl UiHosted for Editor {
 
     fn clear_color(&self) -> [u8; 4] {
         CLEAR
+    }
+
+    /// The editor fills its window, fullscreen included: a bigger window
+    /// gives the panes more room.
+    fn fills_window(&self) -> bool {
+        true
     }
 }
 
