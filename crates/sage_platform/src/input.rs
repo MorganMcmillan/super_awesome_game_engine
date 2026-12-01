@@ -15,6 +15,8 @@ use sdl3::keyboard::Scancode;
 pub enum Binding {
     Key(Scancode),
     PadButton(Button),
+    /// A mouse button: 1 left, 2 middle, 3 right (SDL's numbering).
+    Mouse(u8),
     /// One direction of a stick or trigger axis.
     PadAxis {
         axis: Axis,
@@ -28,6 +30,7 @@ impl Binding {
         match self {
             Binding::Key(k) => format!("key:{}", k.name()),
             Binding::PadButton(b) => format!("pad:{}", b.string()),
+            Binding::Mouse(b) => format!("mouse:{b}"),
             Binding::PadAxis { axis, positive } => {
                 format!("axis:{}{}", axis.string(), if positive { '+' } else { '-' })
             }
@@ -39,6 +42,7 @@ impl Binding {
         let (kind, name) = text.split_once(':').ok_or_else(bad)?;
         match kind {
             "key" => Scancode::from_name(name).map(Binding::Key).ok_or_else(bad),
+            "mouse" => name.parse().map(Binding::Mouse).map_err(|_| bad()),
             "pad" => Button::from_string(name)
                 .map(Binding::PadButton)
                 .ok_or_else(bad),
@@ -63,6 +67,10 @@ impl Binding {
 pub trait InputSource {
     fn key(&self, key: Scancode) -> bool;
     fn pad_button(&self, button: Button) -> bool;
+    /// Mouse button 1 left, 2 middle, 3 right. Sources without a mouse say no.
+    fn mouse(&self, _button: u8) -> bool {
+        false
+    }
     /// Axis position in [-1, 1].
     fn pad_axis(&self, axis: Axis) -> f32;
 }
@@ -122,6 +130,7 @@ impl InputMap {
                 let held = match binding {
                     Binding::Key(k) => source.key(k),
                     Binding::PadButton(b) => source.pad_button(b),
+                    Binding::Mouse(b) => source.mouse(b),
                     Binding::PadAxis { axis, positive } => {
                         let v = source.pad_axis(axis);
                         if positive {

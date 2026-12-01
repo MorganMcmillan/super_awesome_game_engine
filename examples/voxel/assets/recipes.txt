@@ -1,0 +1,15 @@
+# Item count | picture of items laid on the ground | key
+# In the picture . is an empty cell and / starts a new row. Laid any way round.
+# `smelt A -> B` lines say what a furnace turns an item into.
+# Item names ignore case; _ stands for a space. This file is reloaded while the game runs.
+Planks 4 | L | L=Log
+Stick 4 | P/P | P=Planks
+Wooden_Pickaxe 1 | PPP/.S./.S. | P=Planks S=Stick
+Stone_Pickaxe 1 | CCC/.S./.S. | C=Cobblestone S=Stick
+Wooden_Sword 1 | P/P/S | P=Planks S=Stick
+Stone_Sword 1 | C/C/S | C=Cobblestone S=Stick
+Furnace 1 | CCC/C.C/CCC | C=Cobblestone
+
+smelt Cobblestone -> Stone
+smelt Log -> Charcoal
+smelt Berry -> Roasted_Berry

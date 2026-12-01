@@ -15,10 +15,11 @@ use std::time::{Duration, Instant};
 
 use sage_assets::{BitmapFont, Image};
 use sage_core::host::UiFrame;
-use sage_core::{InputRecording, Simulation, TICK_DT};
+use sage_core::{InputRecording, Simulation, TICK_DT, TickInput};
 use sdl3::event::Event;
 use sdl3::gamepad::{Axis, Button, Gamepad};
 use sdl3::keyboard::{KeyboardState, Keycode, Scancode};
+use sdl3::mouse::{MouseButton, MouseState};
 
 use crate::gpu::GpuRenderer;
 use crate::{InputMap, InputSource, WindowOptions};
@@ -36,6 +37,55 @@ pub trait GameApp: Simulation {
     /// loop calls this after every step. The default is silence.
     fn take_cues(&mut self) -> Vec<String> {
         vec![]
+    }
+    /// Escape was pressed. Return true when the game handled it (a pause
+    /// menu); false (the default) closes the window.
+    fn on_escape(&mut self) -> bool {
+        false
+    }
+    /// While paused no ticks run and the mouse is free.
+    fn paused(&self) -> bool {
+        false
+    }
+    /// A key pressed while paused. Return true to close the window.
+    fn on_pause_key(&mut self, _key: Scancode) -> bool {
+        false
+    }
+    /// The mouse movement (pixels) not yet given to a tick, once per frame,
+    /// so the game can draw the view turned by it right away.
+    fn pending_look(&self, _dx: f32, _dy: f32) {}
+    /// Called once per frame outside the tick loop, for work that is not
+    /// simulation (watching files for hot reload). Return true to close the
+    /// window, for a game that is about to restart itself.
+    fn on_frame(&mut self) -> bool {
+        false
+    }
+    /// New or changed images to upload, polled once per frame. The GPU keeps
+    /// the first image registered under an id, so a changed picture needs a
+    /// new id.
+    fn take_images(&mut self) -> Vec<(u64, Image)> {
+        vec![]
+    }
+    /// The window's size in pixels, when it opens and whenever it changes
+    /// (resizing, fullscreen), so the game can make its view fill it.
+    fn set_viewport(&mut self, _pixels: [u32; 2]) {}
+    /// True for a game that wants the mouse captured for looking around.
+    fn mouse_look(&self) -> bool {
+        false
+    }
+    /// Puts what the buttons cannot say into the tick's input, so it is
+    /// recorded and replayed like any other input: the mouse movement since
+    /// the last tick (pixels, zero when the mouse is not captured), the wheel
+    /// (notches, up is positive) and the raw keys.
+    fn with_pointer(
+        &self,
+        input: TickInput,
+        _dx: f32,
+        _dy: f32,
+        _wheel: f32,
+        _keys: &dyn InputSource,
+    ) -> TickInput {
+        input
     }
 }
 
@@ -56,6 +106,7 @@ pub struct GameRun {
 /// Live keyboard and gamepad state for `InputMap::sample`.
 struct Live<'a> {
     keys: KeyboardState<'a>,
+    mouse: MouseState,
     pads: &'a [Gamepad],
 }
 
@@ -65,6 +116,13 @@ impl InputSource for Live<'_> {
     }
     fn pad_button(&self, button: Button) -> bool {
         self.pads.iter().any(|p| p.button(button))
+    }
+    fn mouse(&self, button: u8) -> bool {
+        self.mouse.is_mouse_button_pressed(match button {
+            1 => MouseButton::Left,
+            2 => MouseButton::Middle,
+            _ => MouseButton::Right,
+        })
     }
     fn pad_axis(&self, axis: Axis) -> f32 {
         self.pads
@@ -102,7 +160,7 @@ pub fn run_game_windowed<S: GameApp>(
     if options.hidden {
         builder.hidden();
     }
-    let window = builder.build().map_err(|e| e.to_string())?;
+    let mut window = builder.build().map_err(|e| e.to_string())?;
     let mut gpu = GpuRenderer::new(window.clone())
         .map_err(|e| format!("this game needs the GPU renderer: {e}"))?;
     for (id, image) in sim.images() {
@@ -130,6 +188,10 @@ pub fn run_game_windowed<S: GameApp>(
     }
     let (mut cues_emitted, mut cues_played) = (0u64, 0u64);
 
+    let mouse = sdl.mouse();
+    let mut shown = (0, 0);
+    let (mut grabbed, mut look) = (false, (0.0f32, 0.0f32));
+    let mut wheel = 0.0f32;
     let mut recording = InputRecording::new(seed);
     let tick_len = Duration::from_secs_f32(TICK_DT);
     let (mut last, mut accumulator) = (Instant::now(), Duration::ZERO);
@@ -139,11 +201,36 @@ pub fn run_game_windowed<S: GameApp>(
     'run: loop {
         for event in events.poll_iter() {
             match event {
-                Event::Quit { .. }
-                | Event::KeyDown {
+                Event::Quit { .. } => break 'run,
+                // F11 toggles fullscreen, as in most desktop applications.
+                Event::KeyDown {
+                    keycode: Some(Keycode::F11),
+                    repeat: false,
+                    ..
+                } => {
+                    let on = window.fullscreen_state() == sdl3::video::FullscreenType::Off;
+                    let _ = window.set_fullscreen(on);
+                }
+                Event::KeyDown {
                     keycode: Some(Keycode::Escape),
                     ..
-                } => break 'run,
+                } => {
+                    if !sim.on_escape() {
+                        break 'run;
+                    }
+                }
+                Event::KeyDown {
+                    scancode: Some(key),
+                    ..
+                } if sim.paused() => {
+                    if sim.on_pause_key(key) {
+                        break 'run;
+                    }
+                }
+                Event::MouseWheel { y, .. } => wheel += y,
+                Event::MouseMotion { xrel, yrel, .. } if grabbed => {
+                    look = (look.0 + xrel, look.1 + yrel);
+                }
                 Event::GamepadAdded { which, .. } => {
                     if let Ok(pad) = pads_subsystem.open(which) {
                         pads.push(pad);
@@ -155,6 +242,12 @@ pub fn run_game_windowed<S: GameApp>(
                 _ => {}
             }
         }
+        let want = sim.mouse_look() && !sim.paused();
+        if want != grabbed {
+            mouse.set_relative_mouse_mode(&window, want);
+            grabbed = want;
+            look = (0.0, 0.0);
+        }
         let now = Instant::now();
         // Smoke runs advance exactly one tick per frame, independent of speed.
         if options.max_frames.is_some() {
@@ -163,12 +256,19 @@ pub fn run_game_windowed<S: GameApp>(
             accumulator += (now - last).min(Duration::from_millis(250));
         }
         last = now;
+        if sim.paused() {
+            accumulator = Duration::ZERO;
+        }
         while accumulator >= tick_len {
             let live = Live {
                 keys: events.keyboard_state(),
+                mouse: events.mouse_state(),
                 pads: &pads,
             };
-            let input = input_map.sample(&live);
+            let mut input = input_map.sample(&live);
+            let (dx, dy) = if grabbed { look } else { (0.0, 0.0) };
+            input = sim.with_pointer(input, dx, dy, wheel, &live);
+            (look, wheel) = ((0.0, 0.0), 0.0);
             recording.record(sim.tick(), input);
             sim.step(input);
             for cue in sim.take_cues() {
@@ -184,6 +284,18 @@ pub fn run_game_windowed<S: GameApp>(
         if let Some(out) = audio.as_mut() {
             out.pump()?;
         }
+        let size = window.size_in_pixels();
+        if size != shown {
+            shown = size;
+            sim.set_viewport([size.0, size.1]);
+        }
+        for (id, image) in sim.take_images() {
+            gpu.register_ui_image(id, &image)?;
+        }
+        if sim.on_frame() {
+            break 'run;
+        }
+        sim.pending_look(look.0, look.1);
         let frame = sim.frame();
         gpu.draw_ui(&frame)?;
         frames += 1;

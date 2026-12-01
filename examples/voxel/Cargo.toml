@@ -1,0 +1,16 @@
+[package]
+name = "voxel"
+description = "A voxel survival game: abstract creatures, in-world crafting, SVG-drawn 16x16 textures."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+sage_app.workspace = true
+sage_core.workspace = true
+sage_platform.workspace = true
+sage_assets.workspace = true
+sage_ui.workspace = true
+parry3d.workspace = true
+sage_rigid.workspace = true

@@ -18,6 +18,7 @@ members = [
     "examples/pong",
     "examples/platformer",
     "examples/rigid_demo",
+    "examples/voxel",
     "examples/ui_demo",
     "examples/ui_playground",
     "spikes/flecs_features",
