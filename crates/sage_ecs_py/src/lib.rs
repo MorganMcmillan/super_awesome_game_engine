@@ -65,6 +65,7 @@ const EXPORTS: &[&str] = &[
     "FlecsModule",
     "Prefab",
     "TICK_DT",
+    "delta_time",
     "f32",
     "f64",
     "i32",
@@ -110,6 +111,9 @@ pub fn install() -> Result<(), ScriptError> {
                 native.add_class::<api::Entity>().map_err(fail)?;
                 native.add_class::<api::WorldRng>().map_err(fail)?;
                 native.add_class::<NativeWorld>().map_err(fail)?;
+                native
+                    .add_function(pyo3::wrap_pyfunction!(api::delta_time, &native).map_err(fail)?)
+                    .map_err(fail)?;
                 let modules = py
                     .import("sys")
                     .and_then(|s| s.getattr("modules"))

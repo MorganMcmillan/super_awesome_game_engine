@@ -14,7 +14,7 @@ A script sees a ``world`` global while the engine loads it::
 
     @physics.system(phase="OnUpdate", query="!Frozen")
     def move(pos: Position, vel: Velocity):
-        pos.x += vel.x * sage.TICK_DT
+        pos.x += vel.x * sage.delta_time()
 
 Systems are called once per matched entity, in StableId order. Parameters
 annotated with a component class are query terms (``C | None`` is an
@@ -39,6 +39,15 @@ Entity = _ecs.Entity
 Value = _ecs.Value
 
 TICK_DT = 1.0 / 60.0
+
+
+def delta_time():
+    """Seconds the world advances this step (0 while a script loads); call it
+    inside a system or observer instead of hard-coding a tick length::
+
+        pos.x += vel.x * sage.delta_time()
+    """
+    return _ecs.delta_time()
 
 # Per OS thread: each thread runs its own worlds. (threading.local does not
 # work here: the engine attaches to Python from Rust threads, and each attach

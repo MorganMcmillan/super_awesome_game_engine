@@ -18,6 +18,8 @@ _F = TypeVar("_F", bound=Callable[..., Any])
 
 TICK_DT: float
 
+def delta_time() -> float: ...
+
 f32: TypeAlias = float
 f64: TypeAlias = float
 i32: TypeAlias = int

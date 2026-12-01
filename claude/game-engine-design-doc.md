@@ -106,7 +106,7 @@ The binding (`crates/sage_ecs_py`, `python/sage/ecs.py`) will be split out so th
 - Blocks remove *syntax* errors, not *semantic* ones, so the saved effort goes into typed sockets and the "Why?" button.
 
 ### 4.2 Block shapes
-- **[Decided, 2026-11-13, Morgan]** `return`, `break` and `continue` have a flat bottom: nothing can be placed after them. **Keyboard access:** clicking a block selects it, Tab walks its expressions depth-first, Enter goes to the next block, Ctrl+B and Ctrl+E open the block and expression palettes, and multi-branch blocks highlight the bottom of an empty branch. Implemented in `examples/editor/scripts/editor.py`; shortcuts in `docs/milestone-4.md`.
+- **[Decided, 2026-11-13, Morgan]** `return`, `break` and `continue` have a flat bottom: nothing can be placed after them. **Keyboard access:** clicking a block selects it, Tab walks its expressions depth-first, Enter goes to the next block, Ctrl+B and Ctrl+E open the block and expression palettes, and multi-branch blocks highlight the bottom of an empty branch. Implemented in `crates/editor/scripts/editor.py`; shortcuts in `docs/milestone-4.md`.
 - Command (stack), reporter (round), predicate (angular), **type (square)**.
 - Shape enforces type; color is category (as in Scratch).
 - **[Leaning, 2026-11-13, proposed in M4]** The type shape must be distinguishable from rectangular text-input slots and from command blocks (notched corners or distinct outline; don't rely on color alone). Implemented answer, for Morgan to confirm or replace: commands have a notch tab under them (none for `return`, `break`, `continue`); values are fully round; tests are square with a thin dark outline; types are square with a thick outline; text-input slots are dark rectangles inside a value. Outline and radius carry the difference, not color. True Scratch silhouettes would need the UI module to draw custom polygons for widgets.
@@ -442,7 +442,7 @@ Three approaches were weighed:
 - **M0** headless Pong, determinism harness, one Python system (13.1).
 - **M1** 2D renderer on the SDL GPU API, asset pipeline basics, audio, input mapping. *Implemented 2026-11-10; see `docs/milestone-1.md` for the checks and the gaps.*
 - **M2** UI module, scene format with migrations, save games. *Implemented 2026-11-11; see `docs/milestone-2.md` for the checks, the decisions awaiting Morgan and the gaps.*
-- **M3** editor core: inspector, undo/redo, play-in-editor, text editing of Python. *Implemented 2026-11-13 (`crates/sage_editor`, `examples/editor`); see `docs/milestone-4.md`.*
+- **M3** editor core: inspector, undo/redo, play-in-editor, text editing of Python. *Implemented 2026-11-13 (`crates/sage_editor`, `crates/editor`); see `docs/milestone-4.md`.*
 - **M4** block editor round trip (`libcst`), palette generated from reflection. *Implemented 2026-11-13; see `docs/milestone-4.md` for the checks and the gaps.*
 - **M5** first genre kit, extracted from the platformer dogfood game.
 - **M6** desktop export (Windows, then Linux and macOS); then Android and iOS, web, 3D, rigid-body module, VR. *Desktop export (Linux tested, Windows written but not run, macOS not done) and the rigid-body module (`sage_rigid`, spheres and boxes) implemented 2026-11-30; a CPU-projected first 3D view exists (`sage_rigid::view`, painter's algorithm); mobile, web, a real 3D renderer and VR are not started. See `docs/milestone-6.md`.*

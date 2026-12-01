@@ -140,7 +140,17 @@ pub type RegId = u64;
 static NEXT_REG_ID: AtomicU64 = AtomicU64::new(1);
 
 thread_local! {
+    /// The registries with a system or observer call in progress on this
+    /// thread, innermost last (`sage.delta_time()` asks the innermost).
+    static RUNNING: RefCell<Vec<RegId>> = const { RefCell::new(Vec::new()) };
     static REGISTRIES: RefCell<BTreeMap<RegId, Rc<Registry>>> = const { RefCell::new(BTreeMap::new()) };
+}
+
+/// The registry whose system or observer is running on this thread.
+pub fn running() -> Option<Rc<Registry>> {
+    RUNNING
+        .with(|r| r.borrow().last().copied())
+        .and_then(lookup)
 }
 
 /// The live registry with this id, if it belongs to this thread.
@@ -229,10 +239,12 @@ impl Registry {
         let s = self.next_serial.get();
         self.next_serial.set(s + 1);
         self.scopes.borrow_mut().push(s);
+        RUNNING.with(|r| r.borrow_mut().push(self.id));
     }
 
     pub fn pop_scope(&self) {
         self.scopes.borrow_mut().pop();
+        RUNNING.with(|r| r.borrow_mut().pop());
     }
 
     /// The validity stamp for a view made now, if views can be made now.

@@ -30,7 +30,7 @@ pub fn no_prepare() -> Prepare {
 /// Opens the sample project.
 pub fn sample_project() -> Result<Project, String> {
     let sources = vec![("game".into(), screen::SAMPLE_GAME.into())];
-    Project::open("sample", sources, None, no_prepare())
+    Project::open("sample", sources, Some(screen::SAMPLE_SCENE), no_prepare())
 }
 
 pub struct Editor {

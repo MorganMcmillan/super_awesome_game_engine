@@ -44,3 +44,6 @@ pub const FACE: &[u8] = include_bytes!("../assets/fonts/LiberationSans-Regular.t
 
 /// The game the editor opens when given no project.
 pub const SAMPLE_GAME: &str = include_str!("../sample/game.py");
+
+/// The sample game's authored scene (`sage-scene v1`): its entities.
+pub const SAMPLE_SCENE: &str = include_str!("../sample/scene.sage");

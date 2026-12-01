@@ -12,7 +12,7 @@
 //! - [`screen`]: the editor's screen, UI entities written in Python
 //!   (`scripts/`), as design doc 10.6 decides.
 //!
-//! No window and no device: an application (`examples/editor`) puts the
+//! No window and no device: an application (`crates/editor`) puts the
 //! screen in a `sage_app::UiHost` and shows it.
 
 pub mod blocks;

@@ -13,38 +13,18 @@ members = [
     "crates/sage_editor",
     "crates/sage_app",
     "crates/sage_platformer",
+    "crates/editor",
     "tools/shaderc",
     "examples/pong",
     "examples/platformer",
     "examples/rigid_demo",
     "examples/ui_demo",
     "examples/ui_playground",
-    "examples/editor",
     "spikes/flecs_features",
     "spikes/pyo3_cost",
 ]
-default-members = [
-    "crates/sage_core",
-    "crates/sage_collision",
-    "crates/sage_rigid",
-    "crates/sage_script",
-    "crates/sage_ecs_py",
-    "crates/sage_platform",
-    "crates/sage_assets",
-    "crates/sage_scene",
-    "crates/sage_ui",
-    "crates/sage_editor",
-    "crates/sage_app",
-    "crates/sage_platformer",
-    "tools/shaderc",
-    "examples/pong",
-    "examples/platformer",
-    "examples/rigid_demo",
-    "examples/ui_demo",
-    "examples/ui_playground",
-    "examples/editor",
-    "spikes/flecs_features",
-]
+# The editor is the main executable: a bare `cargo run` launches it. CI and the docs use --workspace for everything else.
+default-members = ["crates/editor"]
 
 [workspace.package]
 version = "0.0.1"

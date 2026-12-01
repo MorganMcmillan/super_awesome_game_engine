@@ -21,6 +21,7 @@ if _typing.TYPE_CHECKING:
     from sage._native import *  # generated: native components directly under sage
     from sage.ecs import (
         TICK_DT as TICK_DT,
+        delta_time as delta_time,
         Component as Component,
         Entity as Entity,
         FlecsModule as FlecsModule,

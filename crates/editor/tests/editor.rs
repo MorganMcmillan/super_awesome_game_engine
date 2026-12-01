@@ -1471,7 +1471,7 @@ fn a_stack_is_deleted_from_its_hat_menu_and_undo_brings_it_back() {
         !after.contains("Moves everything that has a velocity"),
         "its note goes too: {after}"
     );
-    assert!(after.contains("hero = world.entity"), "the rest stays");
+    assert!(after.contains("class Player"), "the rest stays");
     assert!(!ed.eval::<bool>("('card', 'move') in handles"));
     assert!(
         texts(&ed).contains("UNDO (CTRL+Z) BRINGS IT BACK"),
@@ -1527,4 +1527,18 @@ fn while_playing_the_inspector_shows_live_values_and_keep_makes_one_authored() {
         "the kept value is authored now"
     );
     assert_eq!(field(&ed, "Position", "y"), "30.0", "nothing else was kept");
+}
+
+#[test]
+fn the_sample_keeps_its_entities_in_a_scene_file_not_in_the_script() {
+    let p = sample_project().unwrap();
+    let source = p.sources[0].1.clone();
+    assert!(!source.contains("world.entity("), "{source}");
+    let live = p.live_scene().write();
+    for name in ["hero", "rock", "tree"] {
+        assert!(
+            live.contains(&format!("\"{name}\"")),
+            "{name} comes from scene.sage: {live}"
+        );
+    }
 }

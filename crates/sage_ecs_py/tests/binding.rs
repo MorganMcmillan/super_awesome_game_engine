@@ -1143,3 +1143,37 @@ nested = world.entity(None, 99).add((childof, kids[0]))
         vec![23, 40]
     );
 }
+
+#[test]
+fn delta_time_is_the_step_inside_systems_and_zero_while_loading() {
+    let world = World::new();
+    let ecs = Ecs::new(&world, 1, "dt").unwrap();
+    let _script = ecs
+        .load(
+            "dt",
+            r#"
+import sage
+from sage import component, world
+
+@component
+class Seen:
+    dt: sage.f32 = 0.0
+
+world.entity("probe", sid=1).set(Seen())
+
+@world.system(query="Seen")
+def read(seen: Seen):
+    seen.dt = sage.delta_time()
+
+# While the script loads, no step is running yet.
+world.entity("loaded", sid=2 if sage.delta_time() == 0.0 else 3)
+"#,
+        )
+        .unwrap();
+    world.progress_time(0.25);
+    assert!(ecs.fault().is_none(), "{:?}", ecs.fault());
+    let probe = ecs.entity_of_sid(1).unwrap();
+    let seen = ecs.lookup_path("dt.Seen");
+    assert_eq!(ecs.field(probe, seen, "dt"), Some(0.25));
+    assert!(ecs.entity_of_sid(2).is_some(), "zero while a script loads");
+}

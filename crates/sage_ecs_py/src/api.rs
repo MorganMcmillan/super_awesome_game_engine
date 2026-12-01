@@ -1027,3 +1027,18 @@ impl NativeWorld {
         Ok(Entity::new(reg.id, e))
     }
 }
+
+/// `sage.delta_time()`: the seconds the world is being advanced by in the
+/// system or observer that is running (the engine steps a fixed tick, so
+/// this is `sage.TICK_DT` unless a host changes it). While a script loads, no
+/// step has run, so it is 0. Off the world's thread it is an error.
+#[pyfunction]
+pub fn delta_time() -> PyResult<f32> {
+    let reg = crate::registry::running().ok_or_else(|| {
+        PyRuntimeError::new_err(
+            "sage.delta_time() needs a world that is loading a script or running a system",
+        )
+    })?;
+    // SAFETY: the registry is alive and on its own thread, so its world is too.
+    Ok(unsafe { (*flecs_ecs::sys::ecs_get_world_info(reg.world)).delta_time })
+}
