@@ -269,7 +269,11 @@ impl History {
         Step {
             label: t.label.clone(),
             scene: !t.diff.is_empty(),
-            sources: t.sources.iter().map(|c| (c.name.clone(), text(c))).collect(),
+            sources: t
+                .sources
+                .iter()
+                .map(|c| (c.name.clone(), text(c)))
+                .collect(),
         }
     }
 

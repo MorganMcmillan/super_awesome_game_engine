@@ -6,9 +6,9 @@
 //! reload) or touches the disk is only [requested](Session::request) and done
 //! by [`Session::tick`], after the UI's tick is over.
 
+use crate::document::OutlinerRow;
 use crate::project::{Mode, Project};
 use crate::viewport::{ScenePointer, SceneView, scene_frame};
-use crate::document::OutlinerRow;
 use sage_core::host::Frame;
 use sage_scene::Scene;
 use std::path::{Path, PathBuf};
@@ -195,7 +195,12 @@ impl Session {
         };
         let authored = &self.project.doc.scene;
         let mut rows = crate::document::outliner(live);
-        rows.retain(|r| authored.entities.binary_search_by_key(&r.sid, |e| e.sid).is_err());
+        rows.retain(|r| {
+            authored
+                .entities
+                .binary_search_by_key(&r.sid, |e| e.sid)
+                .is_err()
+        });
         rows
     }
 

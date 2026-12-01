@@ -18,10 +18,7 @@ pub const BLOCKS_SOURCE: &str = include_str!("../../../python/sage/blocks.py");
 /// source)`. Each is importable as `sage.<name>` and, like `blocks`, by its
 /// bare name (the tests import them that way).
 pub const MODULES: &[(&str, &str)] = &[
-    (
-        "commands",
-        include_str!("../../../python/sage/commands.py"),
-    ),
+    ("commands", include_str!("../../../python/sage/commands.py")),
     (
         "provenance",
         include_str!("../../../python/sage/provenance.py"),

@@ -1,3 +1,4 @@
+use sage_app::UiHosted;
 use sage_core::StateHasher;
 use sage_core::host::{
     NAV_ACCEPT, NAV_BACKSPACE, NAV_CANCEL, NAV_COPY, NAV_CUT, NAV_END, NAV_HOME, NAV_LEFT,
@@ -5,7 +6,6 @@ use sage_core::host::{
     NAV_WORD, UiDraw,
 };
 use sage_ecs_py::Policy;
-use sage_app::UiHosted;
 use sage_platform::ui_window::UiTickInput;
 use ui_playground::{Bouncer, Playground, SCREEN};
 

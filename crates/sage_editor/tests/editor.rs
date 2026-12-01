@@ -300,7 +300,11 @@ fn undo_is_one_stack_for_the_scene_and_the_scripts() {
     assert_eq!(p.source("game"), Some(GAME), "the script is back");
     assert!(p.stale, "and waits for a reload");
     p.reload().unwrap();
-    assert_eq!(field(&p, 1, "Position", "x"), "5.0", "the scene is untouched");
+    assert_eq!(
+        field(&p, 1, "Position", "x"),
+        "5.0",
+        "the scene is untouched"
+    );
 
     p.undo().unwrap();
     assert_eq!(field(&p, 1, "Position", "x"), "1.0");
@@ -331,7 +335,10 @@ fn setting_a_script_to_the_text_it_has_is_not_a_step_and_an_edit_drops_redo() {
     p.undo().unwrap();
     assert!(p.doc.history.can_redo());
     p.set_source("game", &format!("{GAME}\n# two\n")).unwrap();
-    assert!(!p.doc.history.can_redo(), "a new edit drops what was undone");
+    assert!(
+        !p.doc.history.can_redo(),
+        "a new edit drops what was undone"
+    );
     assert!(p.set_source("nope", "x = 1\n").is_err());
 }
 
@@ -340,7 +347,8 @@ fn unsaved_means_the_scene_or_a_script_differs_from_the_disk() {
     let dir = std::env::temp_dir().join(format!("sage-dirty-{}", std::process::id()));
     let mut p = project();
     assert!(!p.dirty());
-    p.set_source("game", &format!("{GAME}\n# a note\n")).unwrap();
+    p.set_source("game", &format!("{GAME}\n# a note\n"))
+        .unwrap();
     p.reload().unwrap();
     assert!(!p.stale);
     assert!(p.dirty(), "reloaded is not saved");
@@ -369,7 +377,9 @@ fn changing_a_components_fields_makes_earlier_scene_edits_permanent() {
     p.reload().unwrap();
     assert_eq!(p.doc.history.labels(), ["Edit game.py"]);
     assert!(
-        p.warnings.iter().any(|w| w.contains("can no longer be undone")),
+        p.warnings
+            .iter()
+            .any(|w| w.contains("can no longer be undone")),
         "{:?}",
         p.warnings
     );
@@ -379,5 +389,10 @@ fn changing_a_components_fields_makes_earlier_scene_edits_permanent() {
     p.reload().unwrap();
     assert_eq!(p.source("game"), Some(GAME));
     assert_eq!(field(&p, 1, "Position", "x"), "5.0");
-    assert!(p.doc.inspect(1).unwrap().components[0].fields.iter().all(|f| f.name != "z"));
+    assert!(
+        p.doc.inspect(1).unwrap().components[0]
+            .fields
+            .iter()
+            .all(|f| f.name != "z")
+    );
 }

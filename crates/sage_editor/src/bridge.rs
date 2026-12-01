@@ -84,7 +84,12 @@ fn inspected(v: EntityView) -> Inspected {
         let fields = fields.map(|f| (f.name, f.kind.name().to_string(), f.text));
         (c.path, c.name, fields.collect())
     });
-    (v.sid, v.name.unwrap_or_default(), components.collect(), v.tags)
+    (
+        v.sid,
+        v.name.unwrap_or_default(),
+        components.collect(),
+        v.tags,
+    )
 }
 
 /// What scripts are told about an undo or redo.
@@ -105,7 +110,9 @@ impl EditorHost {
     fn outliner(&self) -> Vec<(u64, usize, String)> {
         self.read(|s| {
             let rows = s.project.doc.outliner();
-            rows.into_iter().map(|r| (r.sid, r.depth, r.label)).collect()
+            rows.into_iter()
+                .map(|r| (r.sid, r.depth, r.label))
+                .collect()
         })
     }
 

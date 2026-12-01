@@ -38,10 +38,12 @@ class Player:
 def move(pos: Position, vel: Velocity):
     """Add velocity to position, a little each tick."""
     # one tick is a sixtieth of a second
+    # TODO: doesn't Flecs have a delta time on the world? Seriously, add a `sage.delta_time()` function so people use it.
     pos.x += vel.x * 0.1
     pos.y += vel.y * 0.1
 
 
+# TODO: I would really like this to be inside a scene file.
 hero = world.entity("hero", 1)
 hero.set(Position(20, 30)).set(Velocity(4, 1)).set(Size(5, 5)).add(Player)
 rock = world.entity("rock", 2)

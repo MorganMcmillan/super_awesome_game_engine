@@ -144,7 +144,8 @@ impl Project {
     /// Opens a project directory: every `*.py` file in name order, the scene
     /// in `scene.sage` if there is one, and the settings in `settings.sage`.
     pub fn open_dir(dir: &Path, prepare: Prepare) -> Result<Project, String> {
-        let read = |p: &Path| std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()));
+        let read =
+            |p: &Path| std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()));
         let mut files: Vec<_> = std::fs::read_dir(dir)
             .map_err(|e| format!("{}: {e}", dir.display()))?
             .filter_map(|e| e.ok())
@@ -157,7 +158,11 @@ impl Project {
         }
         let mut sources = vec![];
         for p in files {
-            let name = p.file_stem().unwrap_or_default().to_string_lossy().to_string();
+            let name = p
+                .file_stem()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_string();
             sources.push((name, read(&p)?));
         }
         // A project without a scene or settings file is a new one.

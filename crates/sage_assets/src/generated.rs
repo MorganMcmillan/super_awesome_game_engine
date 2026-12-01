@@ -31,7 +31,10 @@ pub fn stale<N: AsRef<str>>(dir: impl AsRef<Path>, files: &[(N, Vec<u8>)]) -> Ve
     files
         .iter()
         .filter(|(name, bytes)| {
-            std::fs::read(dir.as_ref().join(name.as_ref())).ok().as_ref() != Some(bytes)
+            std::fs::read(dir.as_ref().join(name.as_ref()))
+                .ok()
+                .as_ref()
+                != Some(bytes)
         })
         .map(|(name, _)| name.as_ref().to_string())
         .collect()

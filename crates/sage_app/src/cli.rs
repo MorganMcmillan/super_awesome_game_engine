@@ -160,9 +160,18 @@ mod tests {
 
     #[test]
     fn mistakes_are_errors_that_name_the_argument() {
-        assert_eq!(parse(&["play", "--sed", "1"]).unwrap_err(), "unknown argument '--sed'");
-        assert_eq!(parse(&["play", "--seed"]).unwrap_err(), "--seed needs a value");
-        assert_eq!(parse(&["play", "a", "b"]).unwrap_err(), "unknown argument 'b'");
+        assert_eq!(
+            parse(&["play", "--sed", "1"]).unwrap_err(),
+            "unknown argument '--sed'"
+        );
+        assert_eq!(
+            parse(&["play", "--seed"]).unwrap_err(),
+            "--seed needs a value"
+        );
+        assert_eq!(
+            parse(&["play", "a", "b"]).unwrap_err(),
+            "unknown argument 'b'"
+        );
         let a = parse(&["play", "--seed", "x"]).unwrap();
         assert_eq!(a.get("--seed", 1u64).unwrap_err(), "bad --seed 'x'");
     }

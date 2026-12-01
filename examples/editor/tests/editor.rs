@@ -1473,12 +1473,20 @@ fn a_stack_is_deleted_from_its_hat_menu_and_undo_brings_it_back() {
     );
     assert!(after.contains("hero = world.entity"), "the rest stays");
     assert!(!ed.eval::<bool>("('card', 'move') in handles"));
-    assert!(texts(&ed).contains("UNDO (CTRL+Z) BRINGS IT BACK"), "{}", texts(&ed));
+    assert!(
+        texts(&ed).contains("UNDO (CTRL+Z) BRINGS IT BACK"),
+        "{}",
+        texts(&ed)
+    );
     // Undo is one stack for the scene and the scripts.
     ed.click("b_undo");
     ed.idle(4);
     assert_eq!(ed.eval::<String>("editor.source('game')"), before);
-    assert!(texts(&ed).contains("UNDID: DELETE STACK MOVE"), "{}", texts(&ed));
+    assert!(
+        texts(&ed).contains("UNDID: DELETE STACK MOVE"),
+        "{}",
+        texts(&ed)
+    );
 }
 
 #[test]
@@ -1491,9 +1499,19 @@ fn while_playing_the_inspector_shows_live_values_and_keep_makes_one_authored() {
     ed.click("b_play");
     ed.idle(20);
     let t = texts(&ed);
-    assert!(t.contains("PLAYING") && t.contains("RUNNING: LIVE VALUES"), "{t}");
-    assert!(t.contains("AUTHORED 20.0"), "the authored value is beside the live one: {t}");
-    assert_eq!(field(&ed, "Position", "x"), "20.0", "playing changes nothing authored");
+    assert!(
+        t.contains("PLAYING") && t.contains("RUNNING: LIVE VALUES"),
+        "{t}"
+    );
+    assert!(
+        t.contains("AUTHORED 20.0"),
+        "the authored value is beside the live one: {t}"
+    );
+    assert_eq!(
+        field(&ed, "Position", "x"),
+        "20.0",
+        "playing changes nothing authored"
+    );
     ed.click("b_pause");
     ed.idle(8);
     assert!(texts(&ed).contains("PAUSED"));
@@ -1503,6 +1521,10 @@ fn while_playing_the_inspector_shows_live_values_and_keep_makes_one_authored() {
     ed.idle(3);
     ed.click("b_play");
     ed.idle(4);
-    assert_eq!(field(&ed, "Position", "x"), live, "the kept value is authored now");
+    assert_eq!(
+        field(&ed, "Position", "x"),
+        live,
+        "the kept value is authored now"
+    );
     assert_eq!(field(&ed, "Position", "y"), "30.0", "nothing else was kept");
 }

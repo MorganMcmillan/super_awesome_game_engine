@@ -46,7 +46,12 @@ fn session() -> Session {
 fn x_of(s: &Session, sid: u64) -> String {
     let e = s.project.doc.inspect(sid).unwrap();
     let c = e.components.iter().find(|c| c.name == "Position").unwrap();
-    c.fields.iter().find(|f| f.name == "x").unwrap().text.clone()
+    c.fields
+        .iter()
+        .find(|f| f.name == "x")
+        .unwrap()
+        .text
+        .clone()
 }
 
 fn pointer(at: [f32; 2], down: bool) -> Option<ScenePointer> {
@@ -94,7 +99,11 @@ fn play_ticks_the_game_pause_holds_it_step_advances_it_and_stop_puts_it_back() {
     assert_eq!(s.project.mode, Mode::Edit);
     assert!(!s.paused, "stopping also resumes");
     assert_eq!(s.project.doc.scene.write(), authored);
-    assert_eq!(s.project.live_scene().write(), authored, "the world is back");
+    assert_eq!(
+        s.project.live_scene().write(),
+        authored,
+        "the world is back"
+    );
 }
 
 #[test]
@@ -121,7 +130,10 @@ fn step_from_edit_mode_starts_the_game_held_one_tick_in() {
 fn a_changed_script_reloads_on_the_next_tick_and_an_error_is_kept_for_the_views() {
     let mut s = session();
     s.project
-        .set_source("game", &GAME.replace("pos.x += vel.x", "pos.x += 2 * vel.x"))
+        .set_source(
+            "game",
+            &GAME.replace("pos.x += vel.x", "pos.x += 2 * vel.x"),
+        )
         .unwrap();
     assert!(s.project.stale);
     s.tick(None);
@@ -131,7 +143,10 @@ fn a_changed_script_reloads_on_the_next_tick_and_an_error_is_kept_for_the_views(
     s.project.set_source("game", "this is not python").unwrap();
     s.tick(None);
     assert!(s.project.error.is_some());
-    assert!(s.project.stale, "the old world stays until the script works");
+    assert!(
+        s.project.stale,
+        "the old world stays until the script works"
+    );
     // A broken script is not retried every tick.
     let seen = s.revision();
     s.tick(None);
@@ -148,7 +163,11 @@ fn the_viewport_draws_positioned_entities_and_marks_the_selected_one() {
     let kinds: Vec<_> = frame.rects.iter().map(|r| (r.id.0, r.kind)).collect();
     assert_eq!(
         kinds,
-        [(0, DrawKind::Court), (1, DrawKind::Wall), (2, DrawKind::Paddle)]
+        [
+            (0, DrawKind::Court),
+            (1, DrawKind::Wall),
+            (2, DrawKind::Paddle)
+        ]
     );
     assert_eq!(frame.rects[2].half, [8.0, 6.0]);
     // The world grows to hold everything, with room around it.
@@ -211,11 +230,21 @@ fn while_playing_the_session_shows_the_running_world_and_a_value_can_be_kept() {
     // The hero moves one unit a tick; the authored scene does not.
     let live_x = |s: &Session| {
         let e = sage_editor::document::inspect(s.live().unwrap(), 1).unwrap();
-        e.components.iter().find(|c| c.name == "Position").unwrap().fields[0].text.clone()
+        e.components
+            .iter()
+            .find(|c| c.name == "Position")
+            .unwrap()
+            .fields[0]
+            .text
+            .clone()
     };
     assert_eq!(live_x(&s), "22.0");
     assert_eq!(x_of(&s, 1), "20.0");
-    assert_eq!(s.frame().rects[1].center[0], 22.0, "the viewport shows the game");
+    assert_eq!(
+        s.frame().rects[1].center[0],
+        22.0,
+        "the viewport shows the game"
+    );
 
     // Keep it: the authored value becomes the runtime one, as one undo step.
     s.keep(1, "game.Position", "x").unwrap();
@@ -271,8 +300,13 @@ fn a_project_saves_to_a_directory_and_opens_from_it_again() {
     )
     .unwrap();
     let mut s = Session::new(project, Some(dir.clone()));
-    s.project.doc.set_field(1, "game.Position", "x", "55").unwrap();
-    s.project.settings.insert("suggest_by_type".into(), "off".into());
+    s.project
+        .doc
+        .set_field(1, "game.Position", "x", "55")
+        .unwrap();
+    s.project
+        .settings
+        .insert("suggest_by_type".into(), "off".into());
     assert!(s.project.doc.dirty());
     s.request(Request::Save);
     s.tick(None);
@@ -282,12 +316,17 @@ fn a_project_saves_to_a_directory_and_opens_from_it_again() {
     let again = Project::open_dir(&dir, Box::new(|_, _| Ok(()))).unwrap();
     assert_eq!(again.source("game"), Some(GAME));
     assert_eq!(again.doc.scene.write(), s.project.doc.scene.write());
-    assert_eq!(again.settings.get("suggest_by_type").map(String::as_str), Some("off"));
+    assert_eq!(
+        again.settings.get("suggest_by_type").map(String::as_str),
+        Some("off")
+    );
     assert_eq!(again.name, dir.file_name().unwrap().to_string_lossy());
 
     let empty = dir.join("empty");
     std::fs::create_dir_all(&empty).unwrap();
-    let why = Project::open_dir(&empty, Box::new(|_, _| Ok(()))).err().unwrap();
+    let why = Project::open_dir(&empty, Box::new(|_, _| Ok(())))
+        .err()
+        .unwrap();
     assert!(why.contains("has no .py files"), "{why}");
     std::fs::remove_dir_all(&dir).unwrap();
 }

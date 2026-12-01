@@ -39,7 +39,14 @@ fn open_tab(ed: &Editor, name: &str) -> Result<(), String> {
 fn run() -> Result<(), String> {
     let a = Args::from_env(
         "play",
-        &["--project", "--out", "--tab", "--select", "--click", "--frames"],
+        &[
+            "--project",
+            "--out",
+            "--tab",
+            "--select",
+            "--click",
+            "--frames",
+        ],
         &[],
     )?;
     let dir = a.value("--project").map(PathBuf::from);
