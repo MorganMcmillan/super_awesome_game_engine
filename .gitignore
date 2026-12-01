@@ -2,3 +2,8 @@
 __pycache__/
 *.pyc
 /python/vendor/
+examples/voxel/save.bin
+.gitignore
+scene.sage
+game.py
+examples/voxel/save.bin.v2.bak
