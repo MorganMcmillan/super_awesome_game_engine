@@ -7,6 +7,8 @@
 //! platformer replay   FILE [--hashes OUT]          replay a recording headless
 //! platformer smoke    [--frames N]                 open a window, draw, check the picture
 //! platformer render   --out FILE [--ticks N]       a PNG of the game after N bot ticks (CPU)
+//! platformer export   --out DIR                    a folder that runs without Python installed
+//! platformer paths                                 where the embedded Python reads its files
 //! platformer gen-assets                            rewrite examples/platformer/assets/
 //! ```
 //! `play` and `smoke` take `--mute`. Exit code is non-zero on any failure, so
@@ -57,10 +59,16 @@ fn bot_game(seed: u64, limit: u64) -> Result<(Platformer, InputRecording, bool),
     Ok((p, rec, done))
 }
 
+fn cli_export(out: Option<&str>) -> Result<(), String> {
+    sage_app::export::command("platformer", assets::DIR, out)
+}
+
 fn run() -> Result<(), String> {
     let a = Args::from_env(
         "play",
-        &["--seed", "--record", "--hashes", "--out", "--frames", "--ticks"],
+        &[
+            "--seed", "--record", "--hashes", "--out", "--frames", "--ticks",
+        ],
         &["--mute"],
     )?;
     let seed: u64 = a.get("--seed", 1)?;
@@ -72,7 +80,8 @@ fn run() -> Result<(), String> {
                 WindowOptions::new(format!("{} grassland", sage_core::CODENAME), (1280, 720));
             options.max_frames = smoke.then_some(a.get("--frames", 120)?);
             // Every WAV in the assets directory is a cue named after its file.
-            options.sounds = AssetStore::new(assets::DIR).load_cues()?;
+            options.sounds =
+                AssetStore::new(sage_app::export::asset_dir(assets::DIR)).load_cues()?;
             options.audio = !a.has("--mute");
             let run = run_game_windowed(&mut game, seed, &input_map(), &options)?;
             if let Some(path) = a.value("--record") {
@@ -126,6 +135,12 @@ fn run() -> Result<(), String> {
             cli::write_file(out, img.to_png_bytes()?)?;
             println!("{out}: {}", summary(&game.sim));
         }
+        "export" => cli_export(a.value("--out"))?,
+        "paths" => {
+            for p in sage_app::export::python_paths()? {
+                println!("{p}");
+            }
+        }
         "gen-assets" => {
             for line in generated::write_all(assets::DIR, &assets::generate())? {
                 println!("{line}");
@@ -133,7 +148,7 @@ fn run() -> Result<(), String> {
         }
         other => {
             return Err(format!(
-                "unknown command '{other}' (play, headless, replay, smoke, render, gen-assets)"
+                "unknown command '{other}' (play, headless, replay, smoke, render, export, paths, gen-assets)"
             ));
         }
     }

@@ -262,7 +262,7 @@ Changes from the first draft: pause/unpause pairs become explicit phases; the co
 
 **Decisions**
 - **[Decided]** Early versions: our own ECS systems for kinematic movement, grid collision and overlap events, using parry (shapes, ray casts, overlap tests) or a spatial hash. For grid worlds the grid itself is the broadphase. State lives entirely in Flecs, deterministic by construction and trivially rewindable.
-- **[Leaning]** Later, an optional rigid-body module (ragdolls, debris, physics puzzles) wrapping Rapier or Box2D with sync systems, Flecs staying the source of truth. A solver keeps warm-start and sleeping state that is not in our components, so rebuilding it from components is unlikely to be bit-identical: for exact rewind, snapshot both our world and the physics world.
+- **[Decided, 2026-11-30, Morgan]** *(was [Leaning])* The rigid-body module is our own small solver over component arrays with parry3d for contacts (`crates/sage_rigid`; `docs/milestone-6.md`), because parry has no dynamics and a wrapped solver owns a second world. Morgan: the engine is primarily 3D, with 2D built on it (`planar` bodies). The original text follows. Later, an optional rigid-body module (ragdolls, debris, physics puzzles) wrapping Rapier or Box2D with sync systems, Flecs staying the source of truth. A solver keeps warm-start and sleeping state that is not in our components, so rebuilding it from components is unlikely to be bit-identical: for exact rewind, snapshot both our world and the physics world.
 - **[Leaning]** A collision layers/masks component to prune pairs before the narrow phase.
 
 ### 8.2 Collision events as a table
@@ -445,7 +445,7 @@ Three approaches were weighed:
 - **M3** editor core: inspector, undo/redo, play-in-editor, text editing of Python. *Implemented 2026-11-13 (`crates/sage_editor`, `examples/editor`); see `docs/milestone-4.md`.*
 - **M4** block editor round trip (`libcst`), palette generated from reflection. *Implemented 2026-11-13; see `docs/milestone-4.md` for the checks and the gaps.*
 - **M5** first genre kit, extracted from the platformer dogfood game.
-- **M6** desktop export (Windows, then Linux and macOS); then Android and iOS, web, 3D, rigid-body module, VR.
+- **M6** desktop export (Windows, then Linux and macOS); then Android and iOS, web, 3D, rigid-body module, VR. *Desktop export (Linux tested, Windows written but not run, macOS not done) and the rigid-body module (`sage_rigid`, spheres and boxes) implemented 2026-11-30; a CPU-projected first 3D view exists (`sage_rigid::view`, painter's algorithm); mobile, web, a real 3D renderer and VR are not started. See `docs/milestone-6.md`.*
 
 ### 13.4 Phase 0 spikes
 Each spike produces a short write-up (`docs/spikes/<id>.md`) and updates the relevant tags in this document in the same change. Spikes S1–S5 and S8 gate Milestone 0; S6 and S7 can run in parallel and do not block it.

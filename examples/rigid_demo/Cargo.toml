@@ -1,0 +1,13 @@
+[package]
+name = "rigid_demo"
+description = "Rigid bodies falling and stacking, drawn by the first 3D view."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+sage_app.workspace = true
+sage_rigid.workspace = true
+sage_platform.workspace = true
+parry3d.workspace = true

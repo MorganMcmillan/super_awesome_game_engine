@@ -16,6 +16,7 @@ A game engine for rapid prototyping with a low skill floor and a high ceiling. G
 - Milestone 1 (design doc 13.3: GPU sprite renderer, asset pipeline basics, audio, input mapping) was added at Morgan's request while Milestone 0 is open. Status, checks and gaps: `docs/milestone-1.md`. M1's renderer scope is sprites, a pixel-perfect camera and bitmap text; materials, lighting and a shader toolchain are not started.
 - Milestone 2 (design doc 13.3: UI module, scene format with migrations, save games) was added at Morgan's request while Milestone 0 is open. Status, checks, the decisions Morgan confirmed (three new text formats, `ChildOf` for UI) and gaps: `docs/milestone-2.md`.
 - Milestones 3 and 4 (design doc 13.3: the editor core, and the block editor round trip with `libcst`) were added at Morgan's request while Milestone 0 is open. Status, checks and gaps: `docs/milestone-4.md`. Note that `docs/milestone-3.md` is the UI parity status, which the editor is built on.
+- Milestone 6 (partial): `crates/sage_rigid` is the rigid-body module (own 3D impulse solver over `RigidBody` rows, parry3d for contacts, `sage.rigid` vocabulary and the `rigid` flecs module; keeps no hidden state, `planar` bodies are 2D; `sage_rigid::view` projects bodies to `UiFrame` triangles, the first 3D view, demo in `examples/rigid_demo`). Also desktop export (design doc 10.5): `sage_app::export` and `platformer export --out DIR`. Status and gaps: `docs/milestone-6.md`. Mobile, web, a real 3D renderer and VR are not started.
 - Milestone 0 (design doc 13.1) is implemented: A1–A3 pass (A3 = both candidates, chosen by Morgan); A4 passes (hosted CI on Windows and Linux succeeded at 054a14e). Section 13.2 lists the non-goals that still apply until Milestone 0 is accepted.
 
 ## Commands
@@ -28,6 +29,8 @@ A game engine for rapid prototyping with a low skill floor and a high ceiling. G
 - GPU tests need a Vulkan device and skip without one; `SAGE_REQUIRE_GPU=1 cargo test -p sage_platform --test gpu` makes a missing GPU an error. Pong: `play` and `smoke` take `--renderer gpu|sdl|auto` and `--mute`.
 - UI playground: `cargo run -p ui_playground -- play` (a window; mouse, wheel, typing, Shift/Ctrl selection and clipboard, Tab/Enter/arrows; Esc closes popups, Ctrl+Q quits), `-- render --out ui.png [--accent TEAL] [--dialog] [--page NAME] [--click EXPR]` (CPU render), `-- access --page NAME` (what a screen reader is told), `--font FILE.ttf` (a monospaced TrueType face), `-- smoke` (hidden GPU window, needs a display). UI demo: `cargo run -p ui_demo -- render --out ui.png`. Record a mouse session with `cargo run -p ui_playground -- play --record FILE` and replay it with `-- replay FILE`. Regenerate the `sage.ui` editor stub with `UPDATE_STUBS=1 cargo test -p sage_ui --test stubs`.
 - Editor: `cargo run -p editor -- play [--project DIR]` (a window), `-- render --out ed.png [--tab BLOCKS] [--select 1]` (CPU render). The block editor needs `libcst`: `python -m pip install --target python/vendor/py312 -r python/requirements.txt` for the Python the engine embeds (`py314` if that is what `python3` is on this machine). Block model tests: `cargo test -p sage_editor`.
+- Export a game as a folder that runs without Python installed: `cargo run -p platformer -- export --out DIR`.
+- Paths with spaces break `sdl3-sys` linking; build with `CARGO_TARGET_DIR` set to a path without spaces.
 - S4 benchmark: `cargo run --release -p spike_pyo3_cost`
 - Python system cost: `cargo test --release -p sage_ecs_py --test cost -- --ignored --nocapture`
 - The toolchain is pinned to 1.99.1 in `rust-toolchain.toml`. The first build compiles Flecs C and SDL3 from source (about 6 minutes; needs CMake and a C compiler). Python 3.12 must be installed and its DLL/shared library findable at run time.
@@ -48,7 +51,7 @@ A game engine for rapid prototyping with a low skill floor and a high ceiling. G
 - `examples/ui_playground`: every widget, themed by prefabs in `scripts/theme.py` (orange primary, dark backgrounds); `examples/ui_demo`: a smaller settings menu. Keep mutable UI state in components, not Python variables (not hashed or saved).
 - `tools/shaderc`: assembles the two sprite shaders as SPIR-V into `crates/sage_platform/shaders/`. SDL's Vulkan backend wants combined image samplers, which the Rust compilers we tried do not emit (design doc 3.1).
 - `spikes/flecs_features`: S1/S2 regression tests for the pinned Flecs. `spikes/pyo3_cost`: the S4 benchmark.
-- Dependency direction: simulation crates (`sage_core`, `sage_collision`, `sage_script`, `sage_ecs_py`, `sage_scene`, `sage_ui`) never depend on `sage_platform` or `sage_assets`. Only the app (`pong`) wires them together.
+- Dependency direction: simulation crates (`sage_core`, `sage_collision`, `sage_rigid`, `sage_script`, `sage_ecs_py`, `sage_scene`, `sage_ui`) never depend on `sage_platform` or `sage_assets`. Only the app (`pong`) wires them together.
 
 ## Flecs binding gotchas (flecs_ecs 0.2.2, C 4.1.2)
 - Entity paths use `::` (`flecs::core::ChildOf`). A module's path includes the Rust module path, so look things up relative to the module entity.

@@ -55,6 +55,14 @@ pub fn describe(py: Python<'_>, err: &PyErr) -> ScriptError {
     ScriptError(text)
 }
 
+/// The Python home an exported game ships next to its executable:
+/// `python/` holding `lib/pythonX.Y` (or `Lib` on Windows). `None` for a
+/// development build, which uses the Python installed on the machine.
+pub fn bundled_home() -> Option<std::path::PathBuf> {
+    let home = std::env::current_exe().ok()?.parent()?.join("python");
+    (home.join("lib").is_dir() || home.join("Lib").is_dir()).then_some(home)
+}
+
 static INIT: OnceLock<Result<(), ScriptError>> = OnceLock::new();
 
 /// Starts the interpreter once per process with the deterministic config.
@@ -76,6 +84,19 @@ unsafe fn init_interpreter() -> Result<(), ScriptError> {
         config.use_hash_seed = 1;
         config.hash_seed = HASH_SEED as _;
         config.install_signal_handlers = 0;
+        // An exported game carries its own interpreter files (design doc 10.5).
+        if let Some(home) = bundled_home() {
+            let home = CString::new(home.to_string_lossy().as_bytes()).unwrap();
+            let status = ffi::PyConfig_SetBytesString(
+                &mut config,
+                std::ptr::addr_of_mut!(config.home),
+                home.as_ptr(),
+            );
+            if ffi::PyStatus_Exception(status) != 0 {
+                ffi::PyConfig_Clear(&mut config);
+                return Err(ScriptError("could not set the bundled Python home".into()));
+            }
+        }
         config.write_bytecode = 0;
         let status = ffi::Py_InitializeFromConfig(&config);
         ffi::PyConfig_Clear(&mut config);
@@ -327,7 +348,10 @@ mod tests {
         });
         let err = Script::load_parts(
             "app",
-            &[("first", "x = 1\n"), ("second", "\n\nraise ValueError('boom')\n")],
+            &[
+                ("first", "x = 1\n"),
+                ("second", "\n\nraise ValueError('boom')\n"),
+            ],
             vec![],
         )
         .err()
